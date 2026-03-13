@@ -1,0 +1,14 @@
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+LOCAL_DATA_DIR = BASE_DIR / "local_data"
+UPLOAD_DIR = LOCAL_DATA_DIR / "uploads"
+PREVIEW_DIR = LOCAL_DATA_DIR / "previews"
+DB_FILE = LOCAL_DATA_DIR / "questions.dev.json"
+
+MAX_UPLOAD_SIZE = 1024 * 1024 * 1024
+CHUNK_SIZE = 1024 * 1024
+MAX_PREVIEW_TEXT = 1000
+MAX_PREVIEW_QUESTIONS = 30
+MAX_EXTRACT_PAGES = 120
+OCR_RENDER_SCALE = 2.0

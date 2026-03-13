@@ -1,0 +1,71 @@
+export type PreviewStats = {
+  page_count: number;
+  processed_start_page: number;
+  processed_end_page: number;
+  processed_page_count: number;
+  total_chars: number;
+  avg_chars_per_page: number;
+  max_chars_per_page: number;
+  empty_pages: number;
+};
+
+export type SamplePage = {
+  page: number;
+  chars: number;
+  preview: string;
+};
+
+export type CandidateQuestion = {
+  question_no?: string;
+  type?: string;
+  question: string;
+  options: string[];
+  answer: string;
+  analysis: string;
+};
+
+export type ExtractionInfo = {
+  native_text_pages: number;
+  ocr_used_pages: number;
+  ocr_available: boolean;
+  ocr_error: string;
+};
+
+export type QuestionSummary = {
+  single_choice: number;
+  multiple_choice: number;
+  true_false: number;
+  short_answer: number;
+  unknown: number;
+  total: number;
+};
+
+export type PreviewResponse = {
+  preview_id: string;
+  filename: string;
+  saved_size: number;
+  created_at: string;
+  stats: PreviewStats;
+  extraction: ExtractionInfo;
+  question_summary: QuestionSummary;
+  grouped_questions: Record<string, CandidateQuestion[]>;
+  samples: SamplePage[];
+  candidate_questions: CandidateQuestion[];
+};
+
+export type ImportResponse = {
+  import_id: string;
+  question_count: number;
+  total_imports: number;
+  db_file: string;
+};
+
+export type OcrStatusResponse = {
+  available: boolean;
+  error: string;
+  packages: {
+    rapidocr_onnxruntime: string;
+    onnxruntime: string;
+    numpy: string;
+  };
+};
