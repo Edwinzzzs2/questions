@@ -5,8 +5,11 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from sqlalchemy.orm import Session
 
+from app.db.base import get_db
+from app.db.models import Question, QuestionBank
 from app.models import ConfirmImportRequest, ImportResult
 from app.repositories.dev_store import (
     ensure_local_dirs,
@@ -119,36 +122,65 @@ def upload_pdf_preview(
 
 
 @router.post("/confirm-import")
-def confirm_import(req: ConfirmImportRequest) -> ImportResult:
+def confirm_import(
+    req: ConfirmImportRequest,
+    db: Session = Depends(get_db),
+) -> ImportResult:
     ensure_local_dirs()
     if not preview_exists(req.preview_id):
         raise HTTPException(status_code=404, detail="未找到预览数据")
 
     preview_data = load_preview(req.preview_id)
-    import_id = str(uuid.uuid4())
-
-    record = {
-        "import_id": import_id,
-        "preview_id": req.preview_id,
-        "filename": preview_data.get("filename", ""),
-        "imported_at": utc_now_iso(),
-        "stats": preview_data.get("stats", {}),
-        "samples": preview_data.get("samples", []),
-        "question_summary": preview_data.get("question_summary", {}),
-        "questions_by_type": preview_data.get("grouped_questions", {}),
-        "candidate_questions": preview_data.get("candidate_questions", []),
-    }
-
-    db = load_dev_db()
-    db["imports"].append(record)
-    save_dev_db(db)
+    
+    # 1. 创建题库 (QuestionBank)
+    bank_id = uuid.uuid4()
+    question_summary = preview_data.get("question_summary", {})
+    total_questions = question_summary.get("total", 0)
+    
+    # 尝试从 preview_data 中获取哈希值，如果之前没存，这里可能为空，但对于新逻辑建议补上
+    # 这里暂时用 uuid 作为 hash 或者后续完善
+    
+    bank = QuestionBank(
+        id=bank_id,
+        name=preview_data.get("filename", "unknown.pdf"),
+        description=f"Imported from {preview_data.get('filename')} at {utc_now_iso()}",
+        total_questions=total_questions,
+        created_at=datetime.utcnow(),
+        file_hash=None, # 后续可以从 upload 阶段透传过来
+        is_deleted=False
+    )
+    db.add(bank)
+    db.flush() # 获取 bank.id
+    
+    # 2. 插入题目 (Questions)
+    candidate_questions = preview_data.get("candidate_questions", [])
+    
+    for item in candidate_questions:
+        # 处理选项列表
+        options = item.get("options", [])
+        if not isinstance(options, list):
+            options = []
+            
+        q = Question(
+            id=uuid.uuid4(),
+            bank_id=bank.id,
+            type=item.get("type", "unknown"),
+            content=item.get("question", ""),
+            options=options,
+            answer=item.get("answer", ""),
+            analysis=item.get("analysis", ""),
+            difficulty=1, # 默认难度
+            created_at=datetime.utcnow()
+        )
+        db.add(q)
+        
+    db.commit()
 
     return ImportResult(
-        import_id=import_id,
-        filename=record["filename"],
-        question_count=record["question_summary"].get("total", 0),
-        total_imports=len(db["imports"]),
-        db_file=str(DB_FILE),
+        import_id=str(bank_id), # 这里 import_id 语义上对应 bank_id
+        filename=bank.name,
+        question_count=total_questions,
+        bank_id=str(bank.id)
     )
 
 

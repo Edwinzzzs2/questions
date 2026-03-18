@@ -247,8 +247,7 @@ export function PdfPreviewPage() {
           <List header="导入结果">
             <List.Item extra={importResult.import_id}>导入ID</List.Item>
             <List.Item extra={importResult.question_count}>导入题目数</List.Item>
-            <List.Item extra={importResult.total_imports}>累计导入次数</List.Item>
-            <List.Item description={importResult.db_file}>存储文件</List.Item>
+            <List.Item extra={importResult.bank_id}>题库ID</List.Item>
           </List>
         ) : null}
       </div>

@@ -289,11 +289,26 @@ def parse_pdf_preview(
         process_end_index = effective_end - 1
         process_page_count = process_end_index - process_start_index + 1
 
-        sample_indexes = {
-            process_start_index,
-            process_start_index + (process_page_count - 1) // 2,
-            process_end_index,
-        }
+        # Determine pages to preview (samples)
+        # If page count is small (<= 20), show all pages
+        # Otherwise, pick first, middle, last and some in between
+        max_preview_pages = 20
+        if process_page_count <= max_preview_pages:
+            sample_indexes = set(range(process_start_index, process_end_index + 1))
+        else:
+            # Always include start, middle, end
+            sample_indexes = {
+                process_start_index,
+                process_start_index + (process_page_count - 1) // 2,
+                process_end_index,
+            }
+            # Add more samples evenly distributed
+            step = process_page_count / max_preview_pages
+            for i in range(max_preview_pages):
+                idx = int(process_start_index + i * step)
+                if process_start_index <= idx <= process_end_index:
+                    sample_indexes.add(idx)
+
         page_char_counts: list[int] = []
         sample_pages: list[dict[str, Any]] = []
         text_for_extract: list[str] = []
@@ -327,9 +342,9 @@ def parse_pdf_preview(
 
         full_for_extract = "\n".join(text_for_extract)
         candidate_questions, grouped_questions, question_summary = parse_questions_from_text(
-            full_for_extract,
-            max_questions=MAX_PREVIEW_QUESTIONS,
-        )
+        full_for_extract,
+        max_questions=9999,
+    )
 
         empty_pages = sum(1 for x in page_char_counts if x == 0)
         total_chars = sum(page_char_counts)

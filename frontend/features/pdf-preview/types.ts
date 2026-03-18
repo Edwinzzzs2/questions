@@ -56,12 +56,12 @@ export type PreviewResponse = {
   candidate_questions: CandidateQuestion[];
 };
 
-export type ImportResponse = {
+export interface ImportResponse {
   import_id: string;
+  filename: string;
   question_count: number;
-  total_imports: number;
-  db_file: string;
-};
+  bank_id: string;
+}
 
 export type OcrStatusResponse = {
   available: boolean;

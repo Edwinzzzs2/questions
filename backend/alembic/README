@@ -1,0 +1,23 @@
+Alembic 迁移说明（单库）
+
+1) 一键迁移（推荐）
+- 在项目根目录执行：npm run db:migrate
+- 行为：先同步到当前 head，再自动比较 SQLAlchemy 模型变更并生成迁移，最后执行 upgrade head
+
+2) 仅执行已有迁移
+- 在项目根目录执行：npm run db:upgrade
+
+3) 仅生成迁移文件（不落库）
+- 在项目根目录执行：npm run db:revision
+- 自定义迁移名（建议直接调用脚本）：
+  .\backend\.venv\Scripts\python.exe backend\scripts\migrate.py --revision-only --message "your_message"
+
+4) 模型变更后的建议流程
+- 先修改 app/db/models.py
+- 执行 npm run db:migrate
+- 检查 backend/alembic/versions 下新生成的迁移文件
+
+5) 当前配置
+- Alembic 元数据来源：app.db.models.Base.metadata
+- 连接串来源：app.settings.DATABASE_URL
+- 当没有结构变化时，会自动跳过空迁移文件生成

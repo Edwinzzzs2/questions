@@ -153,7 +153,7 @@ def _build_text_messages(page_texts: list[dict[str, Any]]) -> list[dict[str, Any
     prompt = (
         "你是题库结构化助手。以下内容是从PDF识别得到的按页划分的原始文本。"
         "由于题目可能会跨页（例如上一页是题干，下一页是选项或解析），请你结合上下文，自动拼接跨页的数据，将它们整理为完整的题目。"
-        "请抽取文本中的单选题、多选题、判断题、简答题，并按固定JSON格式返回。"
+        "请务必提取文本中的【所有】题目（包括单选题、多选题、判断题、简答题等），不要遗漏任何一道题。请注意题目编号的连续性，确保每一道题都被提取出来。"
         "只返回 JSON，不要输出额外说明、markdown或代码块。"
         "type 只能是 single_choice/multiple_choice/true_false/short_answer。"
         "如果某题缺少答案或解析，也保留该题并将字段置空字符串。"
@@ -223,8 +223,25 @@ def parse_pdf_preview_by_deepseek(
 
         start_index = start_page - 1
         end_index = end_page - 1
+        process_page_count = end_index - start_index + 1
         page_texts, ocr_pages = _extract_page_texts(doc, start_index, end_index)
-        sample_indexes = {start_index, start_index + (end_index - start_index) // 2, end_index}
+        
+        # Determine pages to preview (samples)
+        max_preview_pages = 20
+        if process_page_count <= max_preview_pages:
+            sample_indexes = set(range(start_index, end_index + 1))
+        else:
+            sample_indexes = {
+                start_index,
+                start_index + (process_page_count - 1) // 2,
+                end_index,
+            }
+            step = process_page_count / max_preview_pages
+            for i in range(max_preview_pages):
+                idx = int(start_index + i * step)
+                if start_index <= idx <= end_index:
+                    sample_indexes.add(idx)
+
         sample_pages: list[dict[str, Any]] = []
         for i in sorted(sample_indexes):
             # Find the corresponding text from page_texts which already includes OCR results
@@ -241,6 +258,7 @@ def parse_pdf_preview_by_deepseek(
             model=model,
             messages=messages,
             temperature=0.1,
+            max_tokens=8192,
         )
     except Exception as error:
         raise HTTPException(status_code=502, detail=f"DeepSeek 调用失败: {error}") from error

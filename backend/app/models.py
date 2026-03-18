@@ -13,8 +13,7 @@ class ImportResult(BaseModel):
     import_id: str
     filename: str
     question_count: int
-    total_imports: int
-    db_file: str
+    bank_id: str
 
 
 PreviewPayload = dict[str, Any]
