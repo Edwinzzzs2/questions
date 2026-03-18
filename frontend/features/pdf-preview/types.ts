@@ -25,10 +25,13 @@ export type CandidateQuestion = {
 };
 
 export type ExtractionInfo = {
+  mode: "rule" | "deepseek";
   native_text_pages: number;
   ocr_used_pages: number;
   ocr_available: boolean;
   ocr_error: string;
+  ai_model: string;
+  ai_image_pages: number;
 };
 
 export type QuestionSummary = {

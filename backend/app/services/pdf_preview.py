@@ -348,10 +348,13 @@ def parse_pdf_preview(
                 "empty_pages": empty_pages,
             },
             "extraction": {
+                "mode": "rule",
                 "native_text_pages": native_text_pages,
                 "ocr_used_pages": ocr_used_pages,
                 "ocr_available": ocr_engine is not None,
                 "ocr_error": ocr_error,
+                "ai_model": "",
+                "ai_image_pages": 0,
             },
             "samples": sorted(sample_pages, key=lambda x: x["page"]),
             "question_summary": question_summary,

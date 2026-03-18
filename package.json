@@ -3,7 +3,10 @@
   "private": true,
   "scripts": {
     "install-all": "cd frontend && npm install && cd ../backend && pip install -r requirements.txt",
-    "dev": "concurrently \"npm run dev --prefix frontend\" \"cd backend && .\\.venv\\Scripts\\python.exe main.py\""
+    "dev:frontend": "cd frontend && .\\.\\node_modules\\.bin\\next dev",
+    "dev:backend": ".\\backend\\.venv\\Scripts\\python.exe -m uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000",
+    "dev:backend:reload": ".\\backend\\.venv\\Scripts\\python.exe -m uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload --reload-dir backend",
+    "dev": "concurrently --restart-tries -1 --restart-after 1000 \"npm run dev:frontend\" \"npm run dev:backend\""
   },
   "devDependencies": {
     "concurrently": "^8.2.0"

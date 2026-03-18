@@ -10,15 +10,20 @@ export function PdfPreviewPage() {
     fileSizeText,
     startPage,
     endPage,
+    extractionMode,
     loadingPreview,
     confirming,
     checkingOcr,
     preview,
     importResult,
     ocrStatus,
+    selectedFileId,
+    historicalFiles,
     onFileChange,
+    onFileIdChange,
     setStartPage,
     setEndPage,
+    setExtractionMode,
     onUploadAndPreview,
     onConfirmImport,
     onCheckOcrStatus,
@@ -32,17 +37,41 @@ export function PdfPreviewPage() {
           先解析预览，再二次确认导入到本地 JSON，避免直接污染数据库。
         </p>
         <Space direction="vertical" block>
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            onChange={(event) => {
-              const selected = event.target.files?.[0] ?? null;
-              onFileChange(selected);
-            }}
-          />
+          {historicalFiles.length > 0 && (
+            <select
+              value={selectedFileId}
+              onChange={(e) => onFileIdChange(e.target.value)}
+              className="w-full rounded border border-neutral-300 px-2 py-1 bg-neutral-50"
+            >
+              <option value="">-- 选择历史上传的文件 --</option>
+              {historicalFiles.map((f) => (
+                <option key={f.file_id} value={f.file_id}>
+                  {f.filename} ({(f.size / 1024 / 1024).toFixed(2)} MB) - {new Date(f.uploaded_at).toLocaleString()}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <div className="flex items-center space-x-2">
+            <span className="text-sm text-neutral-500 whitespace-nowrap">或上传新文件:</span>
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={(event) => {
+                const selected = event.target.files?.[0] ?? null;
+                onFileChange(selected);
+              }}
+              className="flex-1 text-sm"
+            />
+          </div>
+          
           {file ? (
             <p className="text-xs text-neutral-600">
               已选择：{file.name}（{fileSizeText}）
+            </p>
+          ) : selectedFileId ? (
+            <p className="text-xs text-neutral-600">
+              已选择历史文件
             </p>
           ) : null}
           <div className="grid grid-cols-2 gap-2">
@@ -63,10 +92,18 @@ export function PdfPreviewPage() {
               className="w-full rounded border border-neutral-300 px-2 py-1"
             />
           </div>
+          <select
+            value={extractionMode}
+            onChange={(event) => setExtractionMode(event.target.value as "rule" | "deepseek")}
+            className="w-full rounded border border-neutral-300 px-2 py-1"
+          >
+            <option value="rule">规则解析（本地OCR+规则）</option>
+            <option value="deepseek">DeepSeek 图片识别</option>
+          </select>
           <Button
             color="primary"
             loading={loadingPreview}
-            disabled={!file}
+            disabled={!file && !selectedFileId}
             onClick={onUploadAndPreview}
           >
             上传并解析预览
@@ -102,10 +139,13 @@ export function PdfPreviewPage() {
           <Space direction="vertical" block>
             {(() => {
               const extraction = preview.extraction ?? {
+                mode: "rule" as const,
                 native_text_pages: 0,
                 ocr_used_pages: 0,
                 ocr_available: false,
                 ocr_error: "",
+                ai_model: "",
+                ai_image_pages: 0,
               };
               const questionSummary = preview.question_summary ?? {
                 single_choice: 0,
@@ -143,6 +183,15 @@ export function PdfPreviewPage() {
               <List.Item extra={extraction.ocr_available ? "可用" : "不可用"}>
                 OCR状态
               </List.Item>
+              <List.Item extra={extraction.mode === "deepseek" ? "DeepSeek" : "规则"}>
+                解析模式
+              </List.Item>
+              {extraction.mode === "deepseek" ? (
+                <>
+                  <List.Item extra={extraction.ai_model || "未设置"}>AI模型</List.Item>
+                  <List.Item extra={extraction.ai_image_pages}>AI识别页数</List.Item>
+                </>
+              ) : null}
             </List>
 
             <List header="题型汇总">

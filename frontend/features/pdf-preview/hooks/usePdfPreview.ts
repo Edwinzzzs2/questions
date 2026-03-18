@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Toast } from "antd-mobile";
 
 import {
   confirmPdfImport,
   fetchOcrStatus,
+  fetchUploadedFiles,
   uploadPdfPreview,
 } from "@/features/pdf-preview/api";
 import type {
@@ -16,14 +17,26 @@ import type {
 
 export function usePdfPreview() {
   const [file, setFile] = useState<File | null>(null);
+  const [selectedFileId, setSelectedFileId] = useState<string>("");
+  const [historicalFiles, setHistoricalFiles] = useState<any[]>([]);
+  
   const [startPage, setStartPage] = useState<string>("");
   const [endPage, setEndPage] = useState<string>("");
+  const [extractionMode, setExtractionMode] = useState<"rule" | "deepseek">("rule");
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [checkingOcr, setCheckingOcr] = useState(false);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [importResult, setImportResult] = useState<ImportResponse | null>(null);
   const [ocrStatus, setOcrStatus] = useState<OcrStatusResponse | null>(null);
+
+  useEffect(() => {
+    fetchUploadedFiles().then((files) => {
+      setHistoricalFiles(files);
+    }).catch((err) => {
+      console.error("Failed to fetch historical files", err);
+    });
+  }, []);
 
   const fileSizeText = useMemo(() => {
     if (!file) return "";
@@ -32,6 +45,14 @@ export function usePdfPreview() {
 
   const onFileChange = (nextFile: File | null) => {
     setFile(nextFile);
+    setSelectedFileId("");
+    setPreview(null);
+    setImportResult(null);
+  };
+  
+  const onFileIdChange = (fileId: string) => {
+    setSelectedFileId(fileId);
+    setFile(null);
     setPreview(null);
     setImportResult(null);
   };
@@ -45,7 +66,7 @@ export function usePdfPreview() {
   };
 
   const onUploadAndPreview = async () => {
-    if (!file) {
+    if (!file && !selectedFileId) {
       Toast.show({ content: "请先选择 PDF 文件" });
       return;
     }
@@ -63,11 +84,26 @@ export function usePdfPreview() {
       Toast.show({ content: "起始页不能大于结束页" });
       return;
     }
+    if (
+      extractionMode === "deepseek" &&
+      (typeof parsedStart !== "number" || typeof parsedEnd !== "number")
+    ) {
+      Toast.show({ content: "DeepSeek 模式必须填写起始页和结束页" });
+      return;
+    }
     setLoadingPreview(true);
     setImportResult(null);
     try {
-      const data = await uploadPdfPreview(file, parsedStart, parsedEnd);
+      const data = await uploadPdfPreview(file, selectedFileId, parsedStart, parsedEnd, extractionMode);
       setPreview(data);
+      
+      // Refresh historical files in case a new file was uploaded
+      if (file) {
+        fetchUploadedFiles().then((files) => {
+          setHistoricalFiles(files);
+        }).catch(console.error);
+      }
+      
       Toast.show({ content: "预览解析完成，请确认后导入" });
     } catch (error) {
       const message = error instanceof Error ? error.message : "预览解析失败";
@@ -111,15 +147,20 @@ export function usePdfPreview() {
     fileSizeText,
     startPage,
     endPage,
+    extractionMode,
     loadingPreview,
     confirming,
     checkingOcr,
     preview,
     importResult,
     ocrStatus,
+    selectedFileId,
+    historicalFiles,
     onFileChange,
+    onFileIdChange,
     setStartPage,
     setEndPage,
+    setExtractionMode,
     onUploadAndPreview,
     onConfirmImport,
     onCheckOcrStatus,

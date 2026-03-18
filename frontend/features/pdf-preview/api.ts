@@ -16,13 +16,32 @@ function buildApiUrl(path: string) {
   return `${getBackendBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
+export async function fetchUploadedFiles(): Promise<any[]> {
+  const res = await fetch(buildApiUrl("/uploaded-files"));
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.detail || "获取历史文件失败");
+  }
+  return data.files || [];
+}
+
 export async function uploadPdfPreview(
-  file: File,
+  file: File | null,
+  fileId: string | null,
   startPage?: number,
   endPage?: number,
+  extractionMode: "rule" | "deepseek" = "rule",
 ): Promise<PreviewResponse> {
   const formData = new FormData();
-  formData.append("file", file);
+  if (file) {
+    formData.append("file", file);
+  } else if (fileId) {
+    formData.append("file_id", fileId);
+  } else {
+    throw new Error("必须提供文件或文件 ID");
+  }
+  
+  formData.append("extraction_mode", extractionMode);
   if (typeof startPage === "number") {
     formData.append("start_page", String(startPage));
   }
