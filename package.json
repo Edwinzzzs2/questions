@@ -2,7 +2,7 @@
   "name": "pdf-quiz-monorepo",
   "private": true,
   "scripts": {
-    "install-all": "cd frontend && npm install && cd ../backend && pip install -r requirements.txt",
+    "install-all": "npm install && cd frontend && npm install && cd .. && if not exist backend\\.venv py -m venv backend\\.venv && .\\backend\\.venv\\Scripts\\python.exe -m pip install -r .\\backend\\requirements.txt",
     "dev:frontend": "cd frontend && .\\.\\node_modules\\.bin\\next dev",
     "dev:backend": ".\\backend\\.venv\\Scripts\\python.exe -m uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000",
     "dev:backend:reload": ".\\backend\\.venv\\Scripts\\python.exe -m uvicorn main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload --reload-dir backend",

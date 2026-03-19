@@ -45,6 +45,7 @@ export type QuestionSummary = {
 
 export type PreviewResponse = {
   preview_id: string;
+  file_id?: string;
   filename: string;
   saved_size: number;
   created_at: string;
@@ -61,6 +62,9 @@ export interface ImportResponse {
   filename: string;
   question_count: number;
   bank_id: string;
+  reused_bank: boolean;
+  skipped_question_count: number;
+  total_question_count: number;
 }
 
 export type OcrStatusResponse = {

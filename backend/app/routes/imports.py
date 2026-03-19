@@ -20,7 +20,12 @@ from app.repositories.dev_store import (
     save_preview,
 )
 from app.services.deepseek_extract import parse_pdf_preview_by_deepseek
-from app.services.pdf_preview import parse_pdf_preview, save_upload_file
+from app.services.pdf_preview import (
+    is_missing_text,
+    normalize_question_payload,
+    parse_pdf_preview,
+    save_upload_file,
+)
 from app.settings import DB_FILE, UPLOAD_DIR
 
 router = APIRouter()
@@ -28,6 +33,25 @@ router = APIRouter()
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def normalize_text(value: Any) -> str:
+    return " ".join(str(value or "").split())
+
+
+def build_question_signature(
+    question_type: str,
+    question: str,
+    options: list[str],
+    answer: str,
+) -> tuple[str, str, tuple[str, ...], str]:
+    normalized_options = tuple(normalize_text(option) for option in options if normalize_text(option))
+    return (
+        normalize_text(question_type).lower(),
+        normalize_text(question),
+        normalized_options,
+        normalize_text(answer),
+    )
 
 
 @router.get("/uploaded-files")
@@ -111,6 +135,7 @@ def upload_pdf_preview(
         parsed = parse_pdf_preview(saved_pdf, start_page=start_page, end_page=end_page)
     preview_payload = {
         "preview_id": preview_id,
+        "file_id": file_id,
         "filename": filename,
         "saved_size": saved_size,
         "created_at": utc_now_iso(),
@@ -131,56 +156,104 @@ def confirm_import(
         raise HTTPException(status_code=404, detail="未找到预览数据")
 
     preview_data = load_preview(req.preview_id)
-    
-    # 1. 创建题库 (QuestionBank)
-    bank_id = uuid.uuid4()
-    question_summary = preview_data.get("question_summary", {})
-    total_questions = question_summary.get("total", 0)
-    
-    # 尝试从 preview_data 中获取哈希值，如果之前没存，这里可能为空，但对于新逻辑建议补上
-    # 这里暂时用 uuid 作为 hash 或者后续完善
-    
-    bank = QuestionBank(
-        id=bank_id,
-        name=preview_data.get("filename", "unknown.pdf"),
-        description=f"Imported from {preview_data.get('filename')} at {utc_now_iso()}",
-        total_questions=total_questions,
-        created_at=datetime.utcnow(),
-        file_hash=None, # 后续可以从 upload 阶段透传过来
-        is_deleted=False
-    )
-    db.add(bank)
-    db.flush() # 获取 bank.id
-    
-    # 2. 插入题目 (Questions)
+    filename = str(preview_data.get("filename", "unknown.pdf")).strip() or "unknown.pdf"
+    file_hash = str(preview_data.get("file_id", "")).strip() or None
+    import_id = str(uuid.uuid4())
+
+    bank: QuestionBank | None = None
+    reused_bank = False
+    if file_hash:
+        bank = (
+            db.query(QuestionBank)
+            .filter(QuestionBank.file_hash == file_hash, QuestionBank.is_deleted.is_(False))
+            .order_by(QuestionBank.created_at.asc())
+            .first()
+        )
+    if bank is None:
+        bank = QuestionBank(
+            id=uuid.uuid4(),
+            name=filename,
+            description=f"Imported from {filename} at {utc_now_iso()}",
+            total_questions=0,
+            created_at=datetime.utcnow(),
+            file_hash=file_hash,
+            is_deleted=False,
+        )
+        db.add(bank)
+        db.flush()
+    else:
+        reused_bank = True
+        if not bank.file_hash and file_hash:
+            bank.file_hash = file_hash
+
+    existing_signatures = {
+        build_question_signature(question.type, question.content, question.options or [], question.answer or "")
+        for question in db.query(Question).filter(Question.bank_id == bank.id).all()
+    }
+
+    added_count = 0
+    skipped_count = 0
     candidate_questions = preview_data.get("candidate_questions", [])
-    
     for item in candidate_questions:
-        # 处理选项列表
+        if not isinstance(item, dict):
+            skipped_count += 1
+            continue
+
         options = item.get("options", [])
         if not isinstance(options, list):
             options = []
-            
+        normalized_options = [normalize_text(option) for option in options if normalize_text(option)]
+        normalized_type = normalize_text(item.get("type", "unknown")) or "unknown"
+        normalized_question, normalized_answer, normalized_analysis = normalize_question_payload(
+            normalized_type,
+            question=item.get("question", ""),
+            answer=item.get("answer", ""),
+            analysis=item.get("analysis", ""),
+        )
+        normalized_question = normalize_text(normalized_question)
+        normalized_answer = normalize_text(normalized_answer)
+        normalized_analysis = normalize_text(normalized_analysis)
+        if is_missing_text(normalized_question) or is_missing_text(normalized_answer):
+            skipped_count += 1
+            continue
+
+        signature = build_question_signature(
+            normalized_type,
+            normalized_question,
+            normalized_options,
+            normalized_answer,
+        )
+        if signature in existing_signatures:
+            skipped_count += 1
+            continue
+
+        existing_signatures.add(signature)
         q = Question(
             id=uuid.uuid4(),
             bank_id=bank.id,
-            type=item.get("type", "unknown"),
-            content=item.get("question", ""),
-            options=options,
-            answer=item.get("answer", ""),
-            analysis=item.get("analysis", ""),
-            difficulty=1, # 默认难度
-            created_at=datetime.utcnow()
+            type=normalized_type,
+            content=normalized_question,
+            options=normalized_options,
+            answer=normalized_answer,
+            analysis=normalized_analysis,
+            difficulty=1,
+            created_at=datetime.utcnow(),
         )
         db.add(q)
-        
+        added_count += 1
+
+    total_question_count = db.query(Question).filter(Question.bank_id == bank.id).count()
+    bank.total_questions = total_question_count
     db.commit()
 
     return ImportResult(
-        import_id=str(bank_id), # 这里 import_id 语义上对应 bank_id
+        import_id=import_id,
         filename=bank.name,
-        question_count=total_questions,
-        bank_id=str(bank.id)
+        question_count=added_count,
+        bank_id=str(bank.id),
+        reused_bank=reused_bank,
+        skipped_question_count=skipped_count,
+        total_question_count=total_question_count,
     )
 
 

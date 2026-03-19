@@ -217,8 +217,8 @@ export function PdfPreviewPage() {
               ))}
             </List>
 
-            <List header={`候选题目（预览 ${preview.candidate_questions.length} 条）`}>
-              {preview.candidate_questions.slice(0, 8).map((question, index) => (
+            <List header={`候选题目（共 ${preview.candidate_questions.length} 条）`}>
+              {preview.candidate_questions.map((question, index) => (
                 <List.Item
                   key={`${question.question}-${index}`}
                   description={
@@ -245,9 +245,14 @@ export function PdfPreviewPage() {
 
         {importResult ? (
           <List header="导入结果">
-            <List.Item extra={importResult.import_id}>导入ID</List.Item>
-            <List.Item extra={importResult.question_count}>导入题目数</List.Item>
+            <List.Item extra={importResult.import_id}>导入批次ID</List.Item>
             <List.Item extra={importResult.bank_id}>题库ID</List.Item>
+            <List.Item extra={importResult.reused_bank ? "已归并到已有题库" : "新建题库"}>
+              题库处理结果
+            </List.Item>
+            <List.Item extra={importResult.question_count}>本次新增题目数</List.Item>
+            <List.Item extra={importResult.skipped_question_count}>跳过重复/无效题目数</List.Item>
+            <List.Item extra={importResult.total_question_count}>题库当前总题数</List.Item>
           </List>
         ) : null}
       </div>

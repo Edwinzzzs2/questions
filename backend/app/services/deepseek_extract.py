@@ -10,7 +10,12 @@ import fitz
 from fastapi import HTTPException
 from openai import OpenAI
 
-from app.services.pdf_preview import build_ocr_engine, extract_page_text
+from app.services.pdf_preview import (
+    build_ocr_engine,
+    extract_page_text,
+    is_missing_text,
+    normalize_question_payload,
+)
 from app.settings import (
     DEEPSEEK_API_KEY,
     DEEPSEEK_BASE_URL,
@@ -293,15 +298,21 @@ def parse_pdf_preview_by_deepseek(
         if not isinstance(item, dict):
             continue
         question_type = _normalize_question_type(str(item.get("type", "")))
+        normalized_question, normalized_answer, normalized_analysis = normalize_question_payload(
+            question_type,
+            question=item.get("question", ""),
+            answer=item.get("answer", ""),
+            analysis=item.get("analysis", ""),
+        )
         normalized = {
             "question_no": str(item.get("question_no", "")).strip(),
             "type": question_type,
-            "question": str(item.get("question", "")).strip(),
+            "question": normalized_question,
             "options": [str(x).strip() for x in item.get("options", []) if str(x).strip()],
-            "answer": str(item.get("answer", "")).strip(),
-            "analysis": str(item.get("analysis", "")).strip(),
+            "answer": normalized_answer,
+            "analysis": normalized_analysis,
         }
-        if not normalized["question"]:
+        if is_missing_text(normalized["question"]) or is_missing_text(normalized["answer"]):
             continue
         candidate_questions.append(normalized)
         grouped_questions[question_type].append(normalized)

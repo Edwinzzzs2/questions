@@ -95,6 +95,21 @@ def normalize_line(raw: str) -> str:
     return raw.replace("\u3000", " ").strip()
 
 
+def is_missing_text(value: Any) -> bool:
+    normalized = normalize_line(str(value or ""))
+    compact = normalized.replace(" ", "")
+    if not compact:
+        return True
+    return compact.lower() in {"n/a", "null", "none"} or compact in {
+        "未识别",
+        "无法识别",
+        "未提取",
+        "未提供",
+        "暂无",
+        "无",
+    }
+
+
 def detect_question_type(
     explicit_type: str,
     options: list[str],
@@ -118,6 +133,21 @@ def detect_question_type(
     if "判断题" in question_text:
         return "true_false"
     return "unknown"
+
+
+def normalize_question_payload(
+    question_type: str,
+    question: Any,
+    answer: Any,
+    analysis: Any,
+) -> tuple[str, str, str]:
+    normalized_question = normalize_line(str(question or ""))
+    normalized_answer = normalize_line(str(answer or ""))
+    normalized_analysis = normalize_line(str(analysis or ""))
+    if question_type == "short_answer" and is_missing_text(normalized_answer) and not is_missing_text(normalized_analysis):
+        normalized_answer = normalized_analysis
+        normalized_analysis = ""
+    return normalized_question, normalized_answer, normalized_analysis
 
 
 def parse_questions_from_text(
@@ -162,23 +192,30 @@ def parse_questions_from_text(
         if not current:
             return
         stem = str(current.get("question", "")).strip()
-        if not stem:
-            current = None
-            parse_mode = "question"
-            return
+        answer = str(current.get("answer", "")).strip()
         resolved_type = detect_question_type(
             explicit_type=str(current.get("type", "")),
             options=current.get("options", []),
-            answer=str(current.get("answer", "")),
+            answer=answer,
             question_text=stem,
         )
+        stem, answer, analysis = normalize_question_payload(
+            resolved_type,
+            question=stem,
+            answer=answer,
+            analysis=current.get("analysis", ""),
+        )
+        if is_missing_text(stem) or is_missing_text(answer):
+            current = None
+            parse_mode = "question"
+            return
         item = {
             "question_no": current.get("question_no", ""),
             "type": resolved_type,
             "question": stem,
             "options": current.get("options", []),
-            "answer": str(current.get("answer", "")).strip(),
-            "analysis": str(current.get("analysis", "")).strip(),
+            "answer": answer,
+            "analysis": analysis,
         }
         questions.append(item)
         grouped_questions.setdefault(resolved_type, []).append(item)

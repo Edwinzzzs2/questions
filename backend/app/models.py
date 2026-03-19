@@ -14,6 +14,9 @@ class ImportResult(BaseModel):
     filename: str
     question_count: int
     bank_id: str
+    reused_bank: bool = False
+    skipped_question_count: int = 0
+    total_question_count: int = 0
 
 
 PreviewPayload = dict[str, Any]
