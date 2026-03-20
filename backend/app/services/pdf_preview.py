@@ -351,6 +351,7 @@ def parse_pdf_preview(
         text_for_extract: list[str] = []
         native_text_pages = 0
         ocr_used_pages = 0
+        ocr_texts: list[dict[str, Any]] = []
 
         extracted_pages = 0
         for i in range(process_start_index, process_end_index + 1):
@@ -363,6 +364,8 @@ def parse_pdf_preview(
                 ocr_used_pages += 1
             elif count > 0:
                 native_text_pages += 1
+
+            ocr_texts.append({"page": i + 1, "text": text, "used_ocr": used_ocr})
 
             if i in sample_indexes:
                 sample_pages.append(
@@ -412,4 +415,5 @@ def parse_pdf_preview(
             "question_summary": question_summary,
             "grouped_questions": grouped_questions,
             "candidate_questions": candidate_questions,
+            "ocr_texts": ocr_texts,
         }

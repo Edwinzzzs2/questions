@@ -15,6 +15,12 @@ export type SamplePage = {
   preview: string;
 };
 
+export type OcrTextPage = {
+  page: number;
+  text: string;
+  used_ocr?: boolean;
+};
+
 export type CandidateQuestion = {
   question_no?: string;
   type?: string;
@@ -55,6 +61,7 @@ export type PreviewResponse = {
   grouped_questions: Record<string, CandidateQuestion[]>;
   samples: SamplePage[];
   candidate_questions: CandidateQuestion[];
+  ocr_texts?: OcrTextPage[];
 };
 
 export interface ImportResponse {

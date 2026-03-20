@@ -228,6 +228,23 @@ export function ImportPage() {
              </div>
 
              <div className="p-4 space-y-4">
+              {previewData.ocr_texts && previewData.ocr_texts.length > 0 && (
+                <div className="bg-gray-50/50 rounded-xl p-4 border border-gray-100">
+                  <div className="text-sm font-semibold text-gray-800 mb-3">OCR 原文（按页）</div>
+                  <div className="space-y-2 max-h-96 overflow-auto">
+                    {previewData.ocr_texts.map((page) => (
+                      <details key={page.page} className="bg-white border border-gray-100 rounded-lg">
+                        <summary className="cursor-pointer select-none text-xs font-semibold text-gray-700 px-3 py-2">
+                          第 {page.page} 页（{page.used_ocr ? "OCR" : "原生"}）
+                        </summary>
+                        <div className="px-3 pb-3 text-xs text-gray-600 whitespace-pre-wrap">
+                          {page.text || "该页无可提取文本"}
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                </div>
+              )}
                {previewData.candidate_questions?.map((q, i) => (
                  <div key={i} className="bg-gray-50/50 rounded-xl p-4 border border-gray-100">
                     <div className="flex gap-2 mb-2 items-center">

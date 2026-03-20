@@ -8,6 +8,11 @@ export interface PreviewPayload {
   created_at: string;
   images: string[];
   candidate_questions: any[];
+  ocr_texts?: {
+    page: number;
+    text: string;
+    used_ocr?: boolean;
+  }[];
 }
 
 export interface ConfirmImportResult {

@@ -214,7 +214,7 @@ def _extract_page_texts(
         text, used_ocr = extract_page_text(page, ocr_engine=ocr_engine)
         if used_ocr:
             ocr_pages += 1
-        results.append({"page": i + 1, "text": text.strip()})
+        results.append({"page": i + 1, "text": text.strip(), "used_ocr": used_ocr})
     return results, ocr_pages
 
 
@@ -364,5 +364,6 @@ def parse_pdf_preview_by_deepseek(pdf_path: str, start_page: int, end_page: int,
         "question_summary": question_summary,
         "grouped_questions": grouped_questions,
         "candidate_questions": candidate_questions,
+        "ocr_texts": page_texts,
         "debug": debug_payload,
     }
