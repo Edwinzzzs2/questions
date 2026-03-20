@@ -10,6 +10,26 @@ from sqlalchemy.orm import relationship
 from app.db.base import Base
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    nickname = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class UserProgress(Base):
+    __tablename__ = "user_progress"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    progress_type = Column(String, nullable=False)  # "wrong_book_memory" or "wrong_book_practice"
+    current_index = Column(Integer, default=0)
+    question_ids = Column(JSONB, nullable=True)  # ordered list of question IDs for the session
+    filter_type = Column(String, nullable=True)  # question type filter applied
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class QuestionBank(Base):
     __tablename__ = "question_banks"
 

@@ -1,5 +1,5 @@
-import { PdfPreviewPage } from "@/features/pdf-preview/components/PdfPreviewPage";
+import { HomePage } from "@/features/home/components/HomePage";
 
-export default function HomePage() {
-  return <PdfPreviewPage />;
+export default function Page() {
+  return <HomePage />;
 }

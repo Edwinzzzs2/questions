@@ -5,10 +5,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Query
 from sqlalchemy.orm import Session
 
-from app.db.base import get_db
+from app.db.base import get_db, SessionLocal
 from app.db.models import Question, QuestionBank
 from app.models import ConfirmImportRequest, ImportResult
 from app.repositories.dev_store import (
@@ -40,27 +40,42 @@ def normalize_text(value: Any) -> str:
 
 
 def build_question_signature(
-    question_type: str,
     question: str,
-    options: list[str],
     answer: str,
-) -> tuple[str, str, tuple[str, ...], str]:
-    normalized_options = tuple(normalize_text(option) for option in options if normalize_text(option))
+) -> tuple[str, str]:
     return (
-        normalize_text(question_type).lower(),
         normalize_text(question),
-        normalized_options,
         normalize_text(answer),
     )
 
 
 @router.get("/uploaded-files")
-def list_uploaded_files() -> dict[str, Any]:
+def list_uploaded_files(db: Session = Depends(get_db)) -> dict[str, Any]:
     ensure_local_dirs()
-    db = load_dev_db()
-    files = db.get("files", [])
-    # Sort by uploaded_at descending
-    files.sort(key=lambda x: x.get("uploaded_at", ""), reverse=True)
+    
+    banks = db.query(QuestionBank).filter(
+        QuestionBank.file_hash.isnot(None),
+        QuestionBank.is_deleted.is_(False)
+    ).order_by(QuestionBank.created_at.desc()).all()
+    
+    files = []
+    seen_hashes = set()
+    
+    for b in banks:
+        if not b.file_hash or b.file_hash in seen_hashes:
+            continue
+            
+        pdf_path = UPLOAD_DIR / f"{b.file_hash}.pdf"
+        if pdf_path.exists():
+            seen_hashes.add(b.file_hash)
+            stat = pdf_path.stat()
+            files.append({
+                "file_id": b.file_hash,
+                "filename": b.name,
+                "size": stat.st_size,
+                "uploaded_at": b.created_at.replace(tzinfo=timezone.utc).isoformat()
+            })
+
     return {"files": files}
 
 
@@ -68,26 +83,34 @@ def list_uploaded_files() -> dict[str, Any]:
 def upload_pdf_preview(
     file: UploadFile | None = File(None),
     file_id: str | None = Form(None),
+    q_file_id: str | None = Query(None, alias="file_id"),
     start_page: int | None = Form(None),
     end_page: int | None = Form(None),
     extraction_mode: str = Form("rule"),
+    deepseek_api_key: str | None = Form(None),
 ) -> dict[str, Any]:
     ensure_local_dirs()
     
-    if file_id:
-        db = load_dev_db()
-        files = db.get("files", [])
-        matched = next((f for f in files if f.get("file_id") == file_id), None)
-        if not matched:
-            raise HTTPException(status_code=404, detail="未找到该历史文件记录")
-        saved_pdf = UPLOAD_DIR / f"{file_id}.pdf"
+    actual_file_id = file_id or q_file_id
+    
+    # Optional debug
+    print(f"DEBUG /upload-pdf-preview: file={file}, actual_file_id='{actual_file_id}'")
+
+    if not file and not actual_file_id:
+        raise HTTPException(status_code=400, detail="必须提供 file 或 file_id")
+
+    if actual_file_id:
+        with SessionLocal() as db:
+            bank = db.query(QuestionBank).filter(QuestionBank.file_hash == actual_file_id).first()
+            if not bank:
+                raise HTTPException(status_code=404, detail=f"未找到该历史文件记录 [ID={actual_file_id}]")
+            filename = bank.name
+        
+        saved_pdf = UPLOAD_DIR / f"{actual_file_id}.pdf"
         if not saved_pdf.exists():
             raise HTTPException(status_code=404, detail="本地 PDF 文件已丢失")
-        filename = matched["filename"]
-        saved_size = matched["size"]
+        saved_size = saved_pdf.stat().st_size
     else:
-        if not file:
-            raise HTTPException(status_code=400, detail="必须提供 file 或 file_id")
         filename = file.filename or "unknown.pdf"
         if not filename.lower().endswith(".pdf"):
             raise HTTPException(status_code=400, detail="仅支持 PDF 文件")
@@ -130,6 +153,7 @@ def upload_pdf_preview(
             pdf_path=str(saved_pdf),
             start_page=start_page,
             end_page=end_page,
+            api_key=deepseek_api_key,
         )
     else:
         parsed = parse_pdf_preview(saved_pdf, start_page=start_page, end_page=end_page)
@@ -187,7 +211,7 @@ def confirm_import(
             bank.file_hash = file_hash
 
     existing_signatures = {
-        build_question_signature(question.type, question.content, question.options or [], question.answer or "")
+        build_question_signature(question.content, question.answer or "")
         for question in db.query(Question).filter(Question.bank_id == bank.id).all()
     }
 
@@ -218,9 +242,7 @@ def confirm_import(
             continue
 
         signature = build_question_signature(
-            normalized_type,
             normalized_question,
-            normalized_options,
             normalized_answer,
         )
         if signature in existing_signatures:

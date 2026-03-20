@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import os
 from urllib.parse import urlparse
 from typing import Any
 
@@ -51,6 +52,8 @@ def _validate_deepseek_config() -> tuple[str, str, str]:
 
 
 def _extract_json_payload(text: str) -> dict[str, Any]:
+    from json_repair import repair_json
+
     content = text.strip()
     if content.startswith("```"):
         content = re.sub(r"^```(?:json)?\s*", "", content, flags=re.IGNORECASE)
@@ -59,9 +62,18 @@ def _extract_json_payload(text: str) -> dict[str, Any]:
         parsed = json.loads(content)
     except json.JSONDecodeError:
         match = re.search(r"\{[\s\S]*\}", content)
-        if not match:
-            raise HTTPException(status_code=502, detail="DeepSeek 返回内容无法解析为 JSON")
-        parsed = json.loads(match.group(0))
+        candidate = match.group(0) if match else content
+        try:
+            parsed = json.loads(candidate)
+        except json.JSONDecodeError:
+            repaired = repair_json(candidate, return_objects=False)
+            try:
+                parsed = json.loads(repaired)
+            except json.JSONDecodeError:
+                raise HTTPException(
+                    status_code=502,
+                    detail="DeepSeek 返回内容无法解析为 JSON（已尝试自动修复）",
+                )
     if not isinstance(parsed, dict):
         raise HTTPException(status_code=502, detail="DeepSeek 返回格式错误")
     return parsed
@@ -206,14 +218,21 @@ def _extract_page_texts(
     return results, ocr_pages
 
 
-def parse_pdf_preview_by_deepseek(
-    pdf_path: str,
-    start_page: int,
-    end_page: int,
-) -> dict[str, Any]:
-    api_key, base_url, model = _validate_deepseek_config()
-    client = OpenAI(api_key=api_key, base_url=base_url)
+def parse_pdf_preview_by_deepseek(pdf_path: str, start_page: int, end_page: int, api_key: str | None = None) -> dict[str, Any]:
+    if not os.path.exists(pdf_path):
+        raise HTTPException(status_code=404, detail="PDF 文件未找到")
 
+    # If api_key not provided, use env variable
+    used_api_key = api_key if api_key else os.getenv("DEEPSEEK_API_KEY")
+    base_url = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
+    model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+
+    if not used_api_key:
+        raise HTTPException(
+            status_code=500, detail="未配置 DEEPSEEK_API_KEY，且未提供 API Key 参数"
+        )
+
+    client = OpenAI(api_key=used_api_key, base_url=base_url)
     input_mode = "text_ocr"
     with fitz.open(pdf_path) as doc:
         total_pages = doc.page_count
