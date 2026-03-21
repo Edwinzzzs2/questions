@@ -16,3 +16,4 @@ backend/local_data/*
 
 .DS_Store
 Thumbs.db
+frontend/public/sw.js

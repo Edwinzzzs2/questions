@@ -43,7 +43,7 @@ export async function markMastered(userId: string, questionId: string): Promise<
 
 export async function getProgress(
   userId: string,
-  progressType: "wrong_book_memory" | "wrong_book_practice"
+  progressType: "wrong_book_memory" | "wrong_book_practice" | "short_answer_review"
 ): Promise<WrongBookProgress> {
   return apiFetch<WrongBookProgress>(
     `/wrong-book/progress?user_id=${userId}&progress_type=${progressType}`
@@ -52,7 +52,7 @@ export async function getProgress(
 
 export async function saveProgress(
   userId: string,
-  progressType: "wrong_book_memory" | "wrong_book_practice",
+  progressType: "wrong_book_memory" | "wrong_book_practice" | "short_answer_review",
   currentIndex: number,
   questionIds?: string[],
   filterType?: string

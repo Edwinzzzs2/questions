@@ -38,10 +38,21 @@ export function HomePage() {
         {/* Hero Card */}
         <div className="bg-primary rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
           <div className="relative z-10">
-            <h1 className="text-2xl font-bold mb-2">QuizMaster</h1>
-            <p className="text-primary-100 text-sm mb-6">
-              导入题库、随机刷题、即时解析
-            </p>
+            <h1 className="text-2xl font-bold mb-2">{user?.nickname || "QuizMaster"}</h1>
+            {loading ? (
+              <div className="h-5 w-48 bg-white/20 rounded mt-2 mb-6 animate-pulse" />
+            ) : (
+              <div className="flex items-center gap-3 text-primary-100 text-[13px] mb-6 font-medium">
+                <span className="flex items-center gap-1.5 bg-primary-dark/30 px-2.5 py-1 rounded-md border border-white/10 shadow-sm backdrop-blur-sm">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
+                  {stats?.bank_count || 0} 个题库
+                </span>
+                <span className="flex items-center gap-1.5 bg-primary-dark/30 px-2.5 py-1 rounded-md border border-white/10 shadow-sm backdrop-blur-sm">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></svg>
+                  {stats?.total_questions || 0} 道题目
+                </span>
+              </div>
+            )}
             <button
               onClick={() => router.push("/practice")}
               className="bg-white text-primary font-medium px-5 py-2.5 rounded-xl flex items-center gap-2 hover:bg-gray-50 transition-colors active:scale-95"
@@ -167,6 +178,26 @@ export function HomePage() {
                 </div>
               </div>
               <div className="text-gray-300 group-hover:text-error transition-colors">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </div>
+            </button>
+
+            <button
+              onClick={() => router.push("/short-answers")}
+              className="w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center">
+                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></svg>
+                </div>
+                <div className="text-left">
+                  <div className="text-base font-semibold text-gray-800">简答速记</div>
+                  <div className="text-xs text-gray-500 mt-0.5">快速查阅所有简答题答案与解析</div>
+                </div>
+              </div>
+              <div className="text-gray-300 group-hover:text-orange-500 transition-colors">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <polyline points="9 18 15 12 9 6" />
                 </svg>

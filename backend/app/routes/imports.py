@@ -144,6 +144,13 @@ def upload_pdf_preview(
 
     preview_id = str(uuid.uuid4())
     mode = extraction_mode.strip().lower()
+
+    if start_page is not None and end_page is not None:
+        if end_page < start_page:
+            raise HTTPException(status_code=400, detail="结束页不能小于起始页")
+        if (end_page - start_page + 1) > 10:
+            raise HTTPException(status_code=400, detail="单次解析最多由于性能限制不能超过 10 页")
+
     if mode not in {"rule", "deepseek"}:
         raise HTTPException(status_code=400, detail="extraction_mode 仅支持 rule 或 deepseek")
     if mode == "deepseek":

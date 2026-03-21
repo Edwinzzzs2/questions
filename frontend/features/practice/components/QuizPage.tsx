@@ -121,7 +121,14 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
     <div className="flex flex-col min-h-screen bg-[#f3f6f9] max-w-lg mx-auto relative">
       {/* Header */}
       <header className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 bg-[#f3f6f9]">
-        <button onClick={() => router.push("/")} className="text-gray-500 hover:text-gray-800">
+        <button 
+          onClick={() => {
+            if (window.confirm("确定要退出当前练习吗？您的答题进度将会丢失。")) {
+              router.push("/");
+            }
+          }} 
+          className="text-gray-500 hover:text-gray-800"
+        >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M19 12H5M12 19l-7-7 7-7"/>
           </svg>
@@ -133,20 +140,13 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
         </div>
       </header>
 
-      {/* Progress Bar */}
+      {/* Progress Bar & Header */}
       <div className="px-4 mb-4">
-        <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
-          <span>随机练习</span>
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1 text-success">
-               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M20 6L9 17l-5-5"/></svg>
-               {quiz.summary.correct}
-            </span>
-            <span className="flex items-center gap-1 text-error">
-               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-               {quiz.summary.wrong}
-            </span>
-          </div>
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-sm font-medium text-gray-700">随机练习</span>
+          <span className="px-2 py-0.5 bg-blue-50 text-primary text-[10px] font-bold rounded-sm border border-blue-100">
+            {getQuestionTypeLabel(q.type)}
+          </span>
         </div>
         <div className="flex h-1.5 rounded-full overflow-hidden gap-0.5">
           {questions.map((_, idx) => {
@@ -163,14 +163,9 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
       </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto px-4 pb-24">
-        {/* Question Type Tag */}
-        <div className="inline-block px-3 py-1 bg-blue-50 text-primary text-xs font-semibold rounded-md mb-4 border border-blue-100">
-          {getQuestionTypeLabel(q.type)}
-        </div>
-
+      <main className="flex-1 overflow-y-auto px-4 pb-36">
         {/* Question Content */}
-        <div className="text-lg font-medium text-gray-800 leading-relaxed mb-8 prose prose-blue">
+        <div className="text-lg font-medium text-gray-800 leading-relaxed mb-8 mt-2 prose prose-blue">
           {q.content}
         </div>
 
@@ -189,23 +184,37 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
               const { letter: displayLetter, text: displayText } = parseOptionString(opt, index);
               const isSelected = s.userAnswer.includes(displayLetter);
               
-              let containerClass = "bg-[#f8fbff] hover:bg-[#eff6ff] text-gray-700";
-              let letterClass = "bg-white text-gray-500 shadow-sm";
+              let containerClass = "bg-white border-2 border-gray-100 hover:border-primary/40 hover:bg-blue-50/30 text-gray-700 shadow-sm";
+              let letterClass = "bg-gray-100 text-gray-600 border border-gray-200 font-bold";
+              let feedbackIcon: React.ReactNode = null;
 
               if (s.submitted) {
                 const isCorrectOption = (s.correctAnswer || "").includes(displayLetter);
-                if (isCorrectOption) {
-                  containerClass = "bg-green-50 border border-green-200 text-green-800";
-                  letterClass = "bg-success text-white";
+                if (isCorrectOption && isSelected) {
+                  containerClass = "bg-green-50 border-2 border-green-300 text-green-900";
+                  letterClass = "bg-success text-white border border-success font-bold";
+                  feedbackIcon = (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="text-success shrink-0"><path d="M20 6L9 17l-5-5"/></svg>
+                  );
+                } else if (isCorrectOption && !isSelected) {
+                  containerClass = "bg-green-50 border-2 border-green-200 text-green-800";
+                  letterClass = "bg-green-100 text-green-700 border border-green-300 font-bold";
+                  feedbackIcon = (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="text-success shrink-0"><path d="M20 6L9 17l-5-5"/></svg>
+                  );
                 } else if (isSelected && !isCorrectOption) {
-                  containerClass = "bg-red-50 border border-red-200 text-red-800";
-                  letterClass = "bg-error text-white";
+                  containerClass = "bg-red-50 border-2 border-red-300 text-red-900";
+                  letterClass = "bg-error text-white border border-error font-bold";
+                  feedbackIcon = (
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="text-error shrink-0"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  );
                 } else {
-                  containerClass = "bg-gray-50 opacity-60";
+                  containerClass = "bg-gray-50 border-2 border-gray-100 text-gray-400";
+                  letterClass = "bg-gray-100 text-gray-400 border border-gray-200 font-bold";
                 }
               } else if (isSelected) {
-                containerClass = "bg-[#ebf3ff] border border-primary/30 text-primary font-medium shadow-sm";
-                letterClass = "bg-primary text-white";
+                containerClass = "bg-primary/5 border-2 border-primary shadow-sm shadow-primary/10";
+                letterClass = "bg-primary text-white border border-primary font-bold";
               }
 
               return (
@@ -213,12 +222,13 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
                   key={`${displayLetter}-${index}`}
                   onClick={() => quiz.toggleOption(displayLetter)}
                   disabled={s.submitted}
-                  className={`w-full flex items-start gap-4 p-4 rounded-2xl text-left border-2 border-transparent transition-all ${containerClass}`}
+                  className={`w-full flex items-center gap-3 p-4 rounded-xl text-left transition-all ${containerClass}`}
                 >
-                  <div className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${letterClass}`}>
+                  <div className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-sm transition-colors ${letterClass}`}>
                     {displayLetter}
                   </div>
-                  <div className="pt-1.5 leading-tight">{displayText}</div>
+                  <div className="flex-1 text-[15px] leading-snug text-gray-800">{displayText}</div>
+                  {feedbackIcon}
                 </button>
               );
             })
@@ -229,7 +239,12 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
         {!s.submitted && (
           <button
             onClick={quiz.submitCurrent}
-            className="w-full mt-8 py-3.5 bg-primary/20 text-primary font-bold rounded-xl hover:bg-primary hover:text-white transition-colors"
+            disabled={s.userAnswer.length === 0}
+            className={`w-full mt-8 py-3.5 font-bold rounded-xl transition-all ${
+              s.userAnswer.length > 0
+                ? "bg-primary text-white shadow-lg shadow-primary/30 hover:bg-primary-dark"
+                : "bg-gray-100 text-gray-400 cursor-not-allowed"
+            }`}
           >
             确认答案 {quiz.isMultiple && s.userAnswer.length > 0 ? `(${s.userAnswer.length} 项已选)` : ""}
           </button>
@@ -272,13 +287,13 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
       </main>
 
       {/* Footer Navigation */}
-      <footer className="fixed bottom-0 w-full max-w-lg bg-white border-t border-gray-200 px-4 py-3 flex items-center justify-between z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.03)] text-sm font-medium">
+      <footer className="fixed bottom-0 w-full max-w-lg bg-white/95 backdrop-blur-sm border-t border-gray-150 px-4 py-3.5 flex items-center justify-between z-20 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] text-sm font-bold">
         <button
           onClick={quiz.goPrev}
           disabled={quiz.currentIndex === 0}
-          className="flex items-center gap-1 text-gray-500 disabled:text-gray-300 disabled:opacity-50 hover:text-gray-800 transition-colors py-2 px-4 rounded-lg hover:bg-gray-50"
+          className="flex items-center gap-1.5 text-gray-700 disabled:text-gray-300 disabled:opacity-50 hover:text-primary transition-colors py-2.5 px-4 rounded-xl hover:bg-gray-50"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M15 18l-6-6 6-6"/></svg>
           上一题
         </button>
 
@@ -286,7 +301,7 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
           <button
             onClick={quiz.finish}
             disabled={!s.submitted || quiz.isFinishing}
-            className="flex items-center gap-2 bg-primary text-white py-2 px-6 rounded-full disabled:opacity-50 disabled:bg-gray-300 transition-all hover:bg-primary-dark shadow-md"
+            className="flex items-center gap-2 bg-primary text-white py-2.5 px-6 rounded-full disabled:opacity-50 disabled:bg-gray-300 transition-all hover:bg-primary-dark shadow-md"
           >
             交卷
           </button>
@@ -294,7 +309,7 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
           <button
             onClick={quiz.goNext}
             disabled={!s.submitted}
-            className="flex items-center gap-1 text-primary disabled:text-gray-300 disabled:opacity-50 hover:text-primary-dark transition-colors py-2 px-4 rounded-lg hover:bg-blue-50 font-bold"
+            className="flex items-center gap-1.5 text-primary disabled:text-gray-300 disabled:opacity-50 hover:text-primary-dark transition-colors py-2.5 px-4 rounded-xl hover:bg-blue-50"
           >
             下一题
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>

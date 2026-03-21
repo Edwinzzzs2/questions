@@ -168,3 +168,36 @@ def finish_practice(req: FinishSessionRequest, db: Session = Depends(get_db)):
         "correct_count": session.correct_count,
         "finished_at": session.finished_at.isoformat() if session.finished_at else "",
     }
+
+
+def _fetch_questions_by_type(q_type: str, db: Session) -> list[dict[str, Any]]:
+    from app.db.models import QuestionBank
+    questions = (
+        db.query(Question)
+        .join(QuestionBank, Question.bank_id == QuestionBank.id)
+        .filter(QuestionBank.is_deleted.is_(False), Question.type == q_type)
+        .all()
+    )
+    
+    question_list = []
+    for q in questions:
+        question_list.append({
+            "id": str(q.id),
+            "type": q.type,
+            "content": q.content,
+            "options": q.options or [],
+            "answer": q.answer or "",
+            "analysis": q.analysis or "",
+            "bank_id": str(q.bank_id),
+        })
+    return question_list
+
+
+@router.get("/questions/type/{q_type}")
+def get_questions_by_type(q_type: str, db: Session = Depends(get_db)):
+    return _fetch_questions_by_type(q_type, db)
+
+
+@router.get("/short-answers")
+def get_short_answers(db: Session = Depends(get_db)):
+    return _fetch_questions_by_type("short_answer", db)

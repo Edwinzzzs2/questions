@@ -46,6 +46,17 @@ export function ImportPage() {
     try {
       const start = startPage === "" ? null : parseInt(String(startPage), 10);
       const end = endPage === "" ? null : parseInt(String(endPage), 10);
+
+      if (start !== null && end !== null) {
+        if (end < start) {
+          setErrorMsg("结束页不能小于起始页");
+          return;
+        }
+        if (end - start + 1 > 10) {
+          setErrorMsg("单次解析最多允许 10 页，请缩小范围（例如：1-10页）");
+          return;
+        }
+      }
       
       const payload = await uploadPdfPreview(
         file,
@@ -70,7 +81,12 @@ export function ImportPage() {
     try {
       const res = await confirmImport(previewData.preview_id);
       alert(`成功导入 ${res.question_count} 题！（重复跳过 ${res.skipped_question_count} 题）`);
-      router.push("/");
+      // 回到上传步骤，保留文件选择和抽取模式，自动接续页码方便继续导入
+      setPreviewData(null);
+      const nextStart = endPage !== "" ? Number(endPage) + 1 : "";
+      setStartPage(nextStart);
+      setEndPage("");
+      setStep("upload");
     } catch (err: any) {
       alert("导入保存失败: " + err.message);
       setStep("review");

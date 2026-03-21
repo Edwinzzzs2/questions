@@ -15,6 +15,9 @@ const config: Config = {
           50: "#eff6ff",
           100: "#dbeafe",
         },
+        success: "var(--success)",
+        error: "var(--error)",
+        warning: "var(--warning)",
       },
       borderRadius: {
         card: "16px",

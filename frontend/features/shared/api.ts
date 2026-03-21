@@ -10,11 +10,8 @@ function buildUrl(path: string): string {
     return `${override}${path.startsWith("/") ? "" : "/"}${path}`;
   }
 
-  // In development, hit the backend directly (via CORS) to bypass Next.js proxy's strict 30s timeout
-  if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
-    return `http://127.0.0.1:8000${path.startsWith("/") ? path : `/${path}`}`;
-  }
-
+  // Browser: go through Next.js /api proxy (no CORS needed)
+  // Server: call backend directly
   const base = typeof window !== "undefined" ? "/api" : BACKEND_URL;
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }

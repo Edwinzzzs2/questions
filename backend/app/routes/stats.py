@@ -65,8 +65,13 @@ def get_overview(user_id: str = Query(...), db: Session = Depends(get_db)):
         .scalar()
     ) or 0
 
-    # Total questions in all banks
-    total_questions = db.query(func.count(Question.id)).scalar() or 0
+    # Total questions in active banks
+    total_questions = (
+        db.query(func.count(Question.id))
+        .join(QuestionBank, Question.bank_id == QuestionBank.id)
+        .filter(QuestionBank.is_deleted.is_(False))
+        .scalar()
+    ) or 0
 
     return {
         "bank_count": bank_count,

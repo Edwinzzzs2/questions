@@ -21,10 +21,11 @@ class CreateUserResponse(BaseModel):
 
 @router.post("/users", response_model=CreateUserResponse)
 def create_user(db: Session = Depends(get_db)):
-    short_id = uuid.uuid4().hex[:4].upper()
+    user_count = db.query(User).count()
+    seq = str(user_count + 1).zfill(3)  # 001, 002, ...
     user = User(
         id=uuid.uuid4(),
-        nickname=f"用户{short_id}",
+        nickname=f"用户{seq}",
         created_at=datetime.utcnow(),
     )
     db.add(user)
