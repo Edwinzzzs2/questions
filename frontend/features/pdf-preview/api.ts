@@ -9,7 +9,7 @@ function getBackendBaseUrl() {
   if (envUrl && envUrl.trim()) {
     return envUrl.replace(/\/$/, "");
   }
-  return "http://localhost:8000";
+  return "http://localhost:8011";
 }
 
 function buildApiUrl(path: string) {

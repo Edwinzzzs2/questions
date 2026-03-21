@@ -5,10 +5,12 @@ const withPWA = nextPWA({
   disable: process.env.NODE_ENV === "development",
 });
 
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8000";
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8011";
 
 const nextConfig = {
-  allowedDevOrigins: ["192.168.31.26"],
+
+
+  // allowedDevOrigins: ["192.168.31.26"],
   async rewrites() {
     return [
       {
