@@ -68,7 +68,7 @@ PDF Quiz AI 是一个基于 **Next.js (React)** 和 **Python (FastAPI)** 构建�
    # 在同一终端无差别启动 Next.js 与 FastAPI
    npm run dev
    ```
-   > 提示：本地 Python 后端运行在 `http://127.0.0.1:8011`，Next.js 运行在 `http://localhost:3000`。浏览器访问 `3000` 端口即可开始开发！
+   > 提示：本地 Python 后端运行在 `http://127.0.0.1:7011`，Next.js 运行在 `http://localhost:3000`。浏览器访问 `3000` 端口即可开始开发！
 
 ---
 

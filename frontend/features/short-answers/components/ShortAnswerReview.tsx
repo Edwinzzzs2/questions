@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Question } from "@/features/shared/api";
+import { Question } from "@/features/practice/api";
 import { saveProgress } from "@/features/wrong-book/api";
 
 interface ShortAnswerReviewProps {

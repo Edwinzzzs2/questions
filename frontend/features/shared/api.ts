@@ -1,7 +1,7 @@
 const BACKEND_URL =
   typeof window !== "undefined"
     ? ""
-    : process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8011";
+    : process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:7011";
 
 function buildUrl(path: string): string {
   // Always allow manual override

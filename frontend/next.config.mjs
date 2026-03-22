@@ -5,7 +5,7 @@ const withPWA = nextPWA({
   disable: false,
 });
 
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8011";
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:7011";
 
 const nextConfig = {
 

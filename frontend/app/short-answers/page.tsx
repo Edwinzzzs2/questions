@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { PageLayout } from "@/features/shared/components/PageLayout";
 import { ShortAnswerReview } from "@/features/short-answers/components/ShortAnswerReview";
 import { fetchShortAnswers } from "@/features/short-answers/api";
-import { Question } from "@/features/shared/api";
+import { Question } from "@/features/practice/api";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/features/shared/contexts/UserContext";
 import { getProgress } from "@/features/wrong-book/api";

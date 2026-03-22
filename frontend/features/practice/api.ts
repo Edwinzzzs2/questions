@@ -6,6 +6,8 @@ export interface Question {
   content: string;
   options: string[];
   bank_id: string;
+  answer?: string;
+  analysis?: string;
 }
 
 export interface PracticeStartResponse {
