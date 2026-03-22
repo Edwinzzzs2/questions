@@ -1,18 +1,37 @@
+version: '3.8'
+
 services:
-  postgres:
-    image: postgres:16
+  backend:
+    container_name: pdf-quiz-backend
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
     restart: unless-stopped
-    env_file:
-      - ./.env
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-question}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-question}
-      POSTGRES_DB: ${POSTGRES_DB:-question}
     ports:
-      - "5432:5432"
+      - "8011:8011"
+    env_file:
+      - .env
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - ./backend/local_data:/app/local_data
+    networks:
+      - pdf-quiz-network
 
-volumes:
-  pg_data:
+  frontend:
+    container_name: pdf-quiz-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Tell Next.js proxy to point to the backend container internally
+      - BACKEND_URL=http://pdf-quiz-backend:8011
+    depends_on:
+      - backend
+    networks:
+      - pdf-quiz-network
 
+networks:
+  pdf-quiz-network:
+    driver: bridge
