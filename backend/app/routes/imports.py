@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+import fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Query
 from sqlalchemy.orm import Session
 
@@ -26,7 +27,7 @@ from app.services.pdf_preview import (
     parse_pdf_preview,
     save_upload_file,
 )
-from app.settings import DB_FILE, UPLOAD_DIR
+from app.settings import DB_FILE, MAX_UPLOAD_PREVIEW_PAGES, UPLOAD_DIR
 
 router = APIRouter()
 
@@ -145,11 +146,27 @@ def upload_pdf_preview(
     preview_id = str(uuid.uuid4())
     mode = extraction_mode.strip().lower()
 
-    if start_page is not None and end_page is not None:
-        if end_page < start_page:
-            raise HTTPException(status_code=400, detail="结束页不能小于起始页")
-        if (end_page - start_page + 1) > 10:
-            raise HTTPException(status_code=400, detail="单次解析最多由于性能限制不能超过 10 页")
+    with fitz.open(saved_pdf) as doc:
+        page_count = doc.page_count
+    if page_count <= 0:
+        raise HTTPException(status_code=400, detail="PDF 没有可解析页面")
+
+    effective_start = 1 if start_page is None else start_page
+    effective_end = page_count if end_page is None else end_page
+
+    if effective_start < 1 or effective_start > page_count:
+        raise HTTPException(status_code=400, detail=f"start_page 必须在 1 到 {page_count} 之间")
+    if effective_end < 1 or effective_end > page_count:
+        raise HTTPException(status_code=400, detail=f"end_page 必须在 1 到 {page_count} 之间")
+    if effective_end < effective_start:
+        raise HTTPException(status_code=400, detail="结束页不能小于起始页")
+
+    requested_pages = effective_end - effective_start + 1
+    if requested_pages > MAX_UPLOAD_PREVIEW_PAGES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"单次解析最多支持 {MAX_UPLOAD_PREVIEW_PAGES} 页，请缩小页码范围",
+        )
 
     if mode not in {"rule", "deepseek"}:
         raise HTTPException(status_code=400, detail="extraction_mode 仅支持 rule 或 deepseek")

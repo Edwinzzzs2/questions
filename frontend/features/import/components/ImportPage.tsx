@@ -175,6 +175,7 @@ export function ImportPage() {
                 <input type="number" min="1" value={endPage} onChange={e => setEndPage(e.target.value as any)} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 outline-none focus:border-primary" placeholder="例如: 10" />
               </div>
             </div>
+            <p className="text-xs text-amber-700 -mt-3">单次解析最多支持 10 页（超过会被后端拒绝）。</p>
 
             <div>
                <h3 className="text-gray-800 font-bold mb-2">2. 抽取模式</h3>
@@ -244,6 +245,32 @@ export function ImportPage() {
              </div>
 
              <div className="p-4 space-y-4">
+              {previewData.extraction?.ocr_error && !previewData.extraction?.ocr_available && (
+                <div className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+                  OCR 环境未就绪：{previewData.extraction.ocr_error}
+                </div>
+              )}
+              {previewData.extraction?.ocr_runtime_error && (
+                <div className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
+                  OCR 运行错误：{previewData.extraction.ocr_runtime_error}
+                </div>
+              )}
+              {previewData.extraction && (
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 text-gray-600">
+                    原生文本页：{previewData.extraction.native_text_pages ?? 0}
+                  </div>
+                  <div className="bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 text-gray-600">
+                    OCR处理页：{previewData.extraction.ocr_used_pages ?? 0}
+                  </div>
+                  <div className="bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 text-gray-600">
+                    OCR失败页：{previewData.extraction.ocr_failed_pages ?? 0}
+                  </div>
+                  <div className="bg-gray-50 border border-gray-100 rounded-lg px-3 py-2 text-gray-600">
+                    OCR状态：{previewData.extraction.ocr_available ? "可用" : "不可用"}
+                  </div>
+                </div>
+              )}
               {previewData.ocr_texts && previewData.ocr_texts.length > 0 && (
                 <div className="bg-gray-50/50 rounded-xl p-4 border border-gray-100">
                   <div className="text-sm font-semibold text-gray-800 mb-3">OCR 原文（按页）</div>
@@ -255,6 +282,9 @@ export function ImportPage() {
                         </summary>
                         <div className="px-3 pb-3 text-xs text-gray-600 whitespace-pre-wrap">
                           {page.text || "该页无可提取文本"}
+                          {!page.text && page.error ? (
+                            <div className="text-red-600 mt-2">错误：{page.error}</div>
+                          ) : null}
                         </div>
                       </details>
                     ))}

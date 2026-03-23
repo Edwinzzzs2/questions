@@ -70,12 +70,12 @@ def get_ocr_status() -> dict[str, Any]:
     }
 
 
-def extract_page_text(page: fitz.Page, ocr_engine: Any | None) -> tuple[str, bool]:
+def extract_page_text(page: fitz.Page, ocr_engine: Any | None) -> tuple[str, bool, str]:
     text = page.get_text("text").strip()
     if text:
-        return text, False
+        return text, False, ""
     if ocr_engine is None:
-        return "", False
+        return "", False, ""
     try:
         import numpy as np
 
@@ -84,11 +84,13 @@ def extract_page_text(page: fitz.Page, ocr_engine: Any | None) -> tuple[str, boo
         img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
         ocr_result, _ = ocr_engine(img)
         if not ocr_result:
-            return "", True
+            return "", True, "OCR结果为空"
         lines = [str(item[1]).strip() for item in ocr_result if len(item) > 1 and str(item[1]).strip()]
-        return "\n".join(lines).strip(), True
-    except Exception:
-        return "", True
+        if not lines:
+            return "", True, "OCR文本为空"
+        return "\n".join(lines).strip(), True, ""
+    except Exception as error:
+        return "", True, str(error)
 
 
 def normalize_line(raw: str) -> str:
@@ -351,21 +353,34 @@ def parse_pdf_preview(
         text_for_extract: list[str] = []
         native_text_pages = 0
         ocr_used_pages = 0
+        ocr_failed_pages = 0
+        ocr_runtime_error = ""
         ocr_texts: list[dict[str, Any]] = []
 
         extracted_pages = 0
         for i in range(process_start_index, process_end_index + 1):
             page = doc.load_page(i)
-            text, used_ocr = extract_page_text(page, ocr_engine=ocr_engine)
+            text, used_ocr, page_ocr_error = extract_page_text(page, ocr_engine=ocr_engine)
             text = text.strip()
             count = len(text)
             page_char_counts.append(count)
             if used_ocr:
                 ocr_used_pages += 1
+                if not text:
+                    ocr_failed_pages += 1
+                    if not ocr_runtime_error and page_ocr_error:
+                        ocr_runtime_error = page_ocr_error
             elif count > 0:
                 native_text_pages += 1
 
-            ocr_texts.append({"page": i + 1, "text": text, "used_ocr": used_ocr})
+            ocr_texts.append(
+                {
+                    "page": i + 1,
+                    "text": text,
+                    "used_ocr": used_ocr,
+                    "error": page_ocr_error if used_ocr and not text else "",
+                }
+            )
 
             if i in sample_indexes:
                 sample_pages.append(
@@ -406,8 +421,10 @@ def parse_pdf_preview(
                 "mode": "rule",
                 "native_text_pages": native_text_pages,
                 "ocr_used_pages": ocr_used_pages,
+                "ocr_failed_pages": ocr_failed_pages,
                 "ocr_available": ocr_engine is not None,
                 "ocr_error": ocr_error,
+                "ocr_runtime_error": ocr_runtime_error,
                 "ai_model": "",
                 "ai_image_pages": 0,
             },

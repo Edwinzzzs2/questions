@@ -15,6 +15,8 @@ import type {
   PreviewResponse,
 } from "@/features/pdf-preview/types";
 
+const MAX_UPLOAD_PREVIEW_PAGES = 10;
+
 export function usePdfPreview() {
   const [file, setFile] = useState<File | null>(null);
   const [selectedFileId, setSelectedFileId] = useState<string>("");
@@ -82,6 +84,14 @@ export function usePdfPreview() {
       parsedStart > parsedEnd
     ) {
       Toast.show({ content: "起始页不能大于结束页" });
+      return;
+    }
+    if (
+      typeof parsedStart === "number" &&
+      typeof parsedEnd === "number" &&
+      parsedEnd - parsedStart + 1 > MAX_UPLOAD_PREVIEW_PAGES
+    ) {
+      Toast.show({ content: `单次解析最多支持 ${MAX_UPLOAD_PREVIEW_PAGES} 页` });
       return;
     }
     if (

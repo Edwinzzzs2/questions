@@ -36,6 +36,7 @@ export function PdfPreviewPage() {
         <p className="text-sm text-neutral-600">
           先解析预览，再二次确认导入到本地 JSON，避免直接污染数据库。
         </p>
+        <p className="text-xs text-amber-700">单次解析最多支持 10 页（建议明确填写起始页和结束页）。</p>
         <Space direction="vertical" block>
           {historicalFiles.length > 0 && (
             <select
@@ -142,8 +143,10 @@ export function PdfPreviewPage() {
                 mode: "rule" as const,
                 native_text_pages: 0,
                 ocr_used_pages: 0,
+                ocr_failed_pages: 0,
                 ocr_available: false,
                 ocr_error: "",
+                ocr_runtime_error: "",
                 ai_model: "",
                 ai_image_pages: 0,
               };
@@ -180,6 +183,9 @@ export function PdfPreviewPage() {
               <List.Item extra={extraction.ocr_used_pages}>
                 OCR处理页
               </List.Item>
+              <List.Item extra={extraction.ocr_failed_pages ?? 0}>
+                OCR失败页
+              </List.Item>
               <List.Item extra={extraction.ocr_available ? "可用" : "不可用"}>
                 OCR状态
               </List.Item>
@@ -204,6 +210,9 @@ export function PdfPreviewPage() {
             </List>
             {!extraction.ocr_available && extraction.ocr_error ? (
               <p className="text-xs text-amber-700">{extraction.ocr_error}</p>
+            ) : null}
+            {extraction.ocr_runtime_error ? (
+              <p className="text-xs text-red-600">OCR运行错误：{extraction.ocr_runtime_error}</p>
             ) : null}
 
             <List header="样本页预览（首/中/尾）">

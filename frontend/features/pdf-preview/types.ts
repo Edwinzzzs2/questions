@@ -19,6 +19,7 @@ export type OcrTextPage = {
   page: number;
   text: string;
   used_ocr?: boolean;
+  error?: string;
 };
 
 export type CandidateQuestion = {
@@ -34,8 +35,10 @@ export type ExtractionInfo = {
   mode: "rule" | "deepseek";
   native_text_pages: number;
   ocr_used_pages: number;
+  ocr_failed_pages?: number;
   ocr_available: boolean;
   ocr_error: string;
+  ocr_runtime_error?: string;
   ai_model: string;
   ai_image_pages: number;
 };
