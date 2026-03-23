@@ -61,7 +61,7 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
     return `${m}:${s}`;
   };
 
-  const quiz = useQuiz(questions, sessionId);
+  const quiz = useQuiz(questions, sessionId, isWrongBook, initialIndex);
 
   if (loading) return <div className="p-4 text-center">加载中...</div>;
   if (questions.length === 0) return null;
@@ -143,7 +143,9 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
       {/* Progress Bar & Header */}
       <div className="px-4 mb-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-gray-700">随机练习</span>
+          <span className="text-sm font-medium text-gray-700">
+            {isWrongBook ? "错题练习" : "随机练习"}
+          </span>
           <span className="px-2 py-0.5 bg-blue-50 text-primary text-[10px] font-bold rounded-sm border border-blue-100">
             {getQuestionTypeLabel(q.type)}
           </span>

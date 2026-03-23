@@ -30,6 +30,19 @@ export interface FinishSessionResponse {
   finished_at: string;
 }
 
+export async function startPractice(
+  userId: string,
+  count: number
+): Promise<PracticeStartResponse> {
+  return await apiFetch<PracticeStartResponse>("/practice/start", {
+    method: "POST",
+    body: JSON.stringify({
+      user_id: userId,
+      count,
+    }),
+  });
+}
+
 export async function submitAnswer(
   userId: string,
   sessionId: string,

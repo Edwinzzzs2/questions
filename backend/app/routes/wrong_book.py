@@ -37,6 +37,7 @@ class SaveProgressRequest(BaseModel):
 class StartWrongPracticeRequest(BaseModel):
     user_id: str
     type: str | None = None  # question type filter
+    count: int | None = None
 
 
 @router.get("/wrong-book")
@@ -113,7 +114,11 @@ def start_wrong_practice(req: StartWrongPracticeRequest, db: Session = Depends(g
     if req.type:
         query = query.filter(Question.type == req.type)
 
-    results = query.order_by(WrongBook.last_wrong_at.desc()).all()
+    query = query.order_by(WrongBook.last_wrong_at.desc())
+    if req.count and req.count > 0:
+        query = query.limit(req.count)
+
+    results = query.all()
     if not results:
         raise HTTPException(status_code=404, detail="没有可练习的错题")
 

@@ -71,10 +71,15 @@ export async function saveProgress(
 
 export async function startWrongPractice(
   userId: string,
-  type?: string
+  type?: string,
+  count?: number
 ): Promise<{ session_id: string; questions: Question[]; total: number }> {
   return apiFetch("/wrong-book/start-practice", {
     method: "POST",
-    body: JSON.stringify({ user_id: userId, type: type === "all" ? undefined : type }),
+    body: JSON.stringify({
+      user_id: userId,
+      type: type === "all" ? undefined : type,
+      count,
+    }),
   });
 }

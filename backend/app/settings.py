@@ -5,7 +5,15 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 ROOT_DIR = BASE_DIR.parent
-load_dotenv(ROOT_DIR / ".env", override=True)
+
+# Env precedence (low -> high):
+# 1) process env
+# 2) repo root .env
+# 3) repo root .env.local (for local overrides)
+# 4) backend/.env (legacy compatibility)
+load_dotenv(ROOT_DIR / ".env", override=False)
+load_dotenv(ROOT_DIR / ".env.local", override=True)
+load_dotenv(BASE_DIR / ".env", override=True)
 
 LOCAL_DATA_DIR = BASE_DIR / "local_data"
 UPLOAD_DIR = LOCAL_DATA_DIR / "uploads"
