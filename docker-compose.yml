@@ -3,7 +3,7 @@ version: '3.8'
 services:
   backend:
     container_name: pdf-quiz-backend
-    build: 
+    build:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
@@ -21,11 +21,12 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        BACKEND_URL: http://pdf-quiz-backend:7011
     restart: unless-stopped
     ports:
       - "3011:3000"
     environment:
-      # Tell Next.js proxy to point to the backend container internally
       - BACKEND_URL=http://pdf-quiz-backend:7011
     depends_on:
       - backend

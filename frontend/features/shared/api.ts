@@ -1,19 +1,28 @@
-const BACKEND_URL =
-  typeof window !== "undefined"
-    ? ""
-    : process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:7011";
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:7011";
 
-function buildUrl(path: string): string {
-  // Always allow manual override
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    const override = process.env.NEXT_PUBLIC_API_URL;
-    return `${override}${path.startsWith("/") ? "" : "/"}${path}`;
+function normalizePath(path: string): string {
+  return path.startsWith("/") ? path : `/${path}`;
+}
+
+function trimTrailingSlash(url: string): string {
+  return url.replace(/\/$/, "");
+}
+
+export function buildUrl(path: string): string {
+  const normalizedPath = normalizePath(path);
+
+  // Optional explicit browser/server override.
+  if (process.env.NEXT_PUBLIC_API_URL?.trim()) {
+    return `${trimTrailingSlash(process.env.NEXT_PUBLIC_API_URL)}${normalizedPath}`;
   }
 
-  // Browser: go through Next.js /api proxy (no CORS needed)
-  // Server: call backend directly
-  const base = typeof window !== "undefined" ? "/api" : BACKEND_URL;
-  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+  // Browser requests go through Next.js rewrite proxy.
+  if (typeof window !== "undefined") {
+    return `/api${normalizedPath}`;
+  }
+
+  // Server-side requests call backend directly.
+  return `${trimTrailingSlash(BACKEND_URL)}${normalizedPath}`;
 }
 
 export async function apiFetch<T = any>(
@@ -21,7 +30,6 @@ export async function apiFetch<T = any>(
   options?: RequestInit
 ): Promise<T> {
   const headers = new Headers(options?.headers);
-  // Only set application/json if not already set AND body is not FormData
   if (!headers.has("Content-Type") && !(options?.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
@@ -30,6 +38,7 @@ export async function apiFetch<T = any>(
     ...options,
     headers,
   });
+
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data?.detail || "请求失败");

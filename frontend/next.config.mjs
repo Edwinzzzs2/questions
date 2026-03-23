@@ -2,24 +2,20 @@ import nextPWA from "@ducanh2912/next-pwa";
 
 const withPWA = nextPWA({
   dest: "public",
-  disable: false,
+  disable: process.env.NODE_ENV === "development",
 });
 
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:7011";
+const PROXY_TARGET = (process.env.BACKEND_URL || "http://localhost:7011").replace(/\/$/, "");
 
 const nextConfig = {
-
-
-  // allowedDevOrigins: ["192.168.31.26"],
   async rewrites() {
     return [
       {
         source: "/api/:path*",
-        destination: `${BACKEND_URL}/:path*`,
+        destination: `${PROXY_TARGET}/:path*`,
       },
     ];
   },
 };
 
 export default withPWA(nextConfig);
-
