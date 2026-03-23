@@ -211,10 +211,17 @@ def _extract_page_texts(
     ocr_pages = 0
     for i in range(start_index, end_index + 1):
         page = doc.load_page(i)
-        text, used_ocr = extract_page_text(page, ocr_engine=ocr_engine)
+        text, used_ocr, ocr_error = extract_page_text(page, ocr_engine=ocr_engine)
         if used_ocr:
             ocr_pages += 1
-        results.append({"page": i + 1, "text": text.strip(), "used_ocr": used_ocr})
+        results.append(
+            {
+                "page": i + 1,
+                "text": text.strip(),
+                "used_ocr": used_ocr,
+                "error": ocr_error if used_ocr and not text else "",
+            }
+        )
     return results, ocr_pages
 
 
@@ -223,14 +230,22 @@ def parse_pdf_preview_by_deepseek(pdf_path: str, start_page: int, end_page: int,
         raise HTTPException(status_code=404, detail="PDF 文件未找到")
 
     # If api_key not provided, use env variable
-    used_api_key = api_key if api_key else os.getenv("DEEPSEEK_API_KEY")
-    base_url = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
-    model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+    env_api_key = os.getenv("DEEPSEEK_API_KEY", "")
+    used_api_key = api_key if api_key else env_api_key
+    base_url = _sanitize_ascii_config(
+        os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"),
+        "DEEPSEEK_BASE_URL",
+    )
+    model = _sanitize_ascii_config(
+        os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+        "DEEPSEEK_MODEL",
+    )
 
     if not used_api_key:
         raise HTTPException(
-            status_code=500, detail="未配置 DEEPSEEK_API_KEY，且未提供 API Key 参数"
+            status_code=400, detail="未配置 DEEPSEEK_API_KEY，且未提供 API Key 参数"
         )
+    used_api_key = _sanitize_ascii_config(used_api_key, "DEEPSEEK_API_KEY")
 
     client = OpenAI(api_key=used_api_key, base_url=base_url)
     input_mode = "text_ocr"

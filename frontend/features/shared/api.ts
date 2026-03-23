@@ -39,9 +39,24 @@ export async function apiFetch<T = any>(
     headers,
   });
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data?.detail || "请求失败");
+  const rawText = await res.text();
+  let data: any = null;
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      data = rawText;
+    }
   }
-  return data as T;
+
+  if (!res.ok) {
+    if (data && typeof data === "object") {
+      throw new Error(data?.detail || data?.message || `请求失败 (${res.status})`);
+    }
+    if (typeof data === "string" && data.trim()) {
+      throw new Error(data.trim());
+    }
+    throw new Error(`请求失败 (${res.status})`);
+  }
+  return (data ?? {}) as T;
 }
