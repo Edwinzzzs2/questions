@@ -239,19 +239,20 @@ export function WrongBookPage() {
       {mode === "memory" ? (
         <MemoryMode
           userId={user?.id || ""}
-          initialQuestions={items}
+          items={items}
           initialIndex={memoryInitialIndex}
+          filterType={filterType}
           onExit={() => {
             setMode("list");
-            loadItems(filterType);
           }}
+          onRefresh={() => loadItems(filterType)}
         />
       ) : (
         <div className="flex flex-col h-full -mx-4 px-4 pb-28">
           <div className="sticky top-0 z-10 bg-[var(--bg-gradient)] pt-2 pb-2">
             <FilterTabs
               activeType={filterType}
-              onChange={setFilterType}
+              onChange={(type) => setFilterType(type as "all" | "single_choice" | "multiple_choice" | "true_false")}
               counts={filterType === "all" ? countsObj : undefined}
             />
           </div>
