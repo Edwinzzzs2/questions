@@ -114,13 +114,18 @@ def start_wrong_practice(req: StartWrongPracticeRequest, db: Session = Depends(g
     if req.type:
         query = query.filter(Question.type == req.type)
 
-    query = query.order_by(WrongBook.last_wrong_at.desc())
+    # 错题练习改为随机抽题；如果数量不足，则返回全部可用错题
+    query = query.order_by(func.random())
     if req.count and req.count > 0:
         query = query.limit(req.count)
 
     results = query.all()
     if not results:
         raise HTTPException(status_code=404, detail="没有可练习的错题")
+
+    # 兜底再打乱一次，避免数据库层随机在某些场景下表现不稳定
+    import random
+    random.shuffle(results)
 
     session = PracticeSession(
         id=uuid.uuid4(),
