@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
-import { PageLayout } from "@/features/shared/components/PageLayout";
-import { FilterTabs } from "./FilterTabs";
-import { MemoryMode } from "./MemoryMode";
-import { useUser } from "@/features/shared/contexts/UserContext";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PageLayout } from "@/features/shared/components/PageLayout";
+import { useUser } from "@/features/shared/contexts/UserContext";
+import { MemoryMode } from "./MemoryMode";
+import { FilterTabs } from "./FilterTabs";
 import {
-  WrongBookItem,
   fetchWrongBook,
   getProgress,
   startWrongPractice,
@@ -19,10 +18,9 @@ const COUNT_OPTIONS = [5, 10, 15, 20];
 export function WrongBookPage() {
   const { user } = useUser();
   const router = useRouter();
-
-  const [items, setItems] = useState<WrongBookItem[]>([]);
+  const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filterType, setFilterType] = useState("all");
+  const [filterType, setFilterType] = useState<"all" | "single_choice" | "multiple_choice" | "true_false">("all");
 
   const [mode, setMode] = useState<"list" | "memory" | "practice">("list");
   const [memoryInitialIndex, setMemoryInitialIndex] = useState(0);
@@ -36,22 +34,28 @@ export function WrongBookPage() {
     show: boolean;
     type: "memory" | "practice";
     index: number;
-  }>({ show: false, type: "memory", index: 0 });
+  }>({
+    show: false,
+    type: "memory",
+    index: 0,
+  });
 
-  const loadItems = async (type: string) => {
+  async function loadItems(type = filterType) {
     if (!user) return;
     setLoading(true);
     try {
-      const res = await fetchWrongBook(user.id, type);
-      setItems(res.items);
+      const data = await fetchWrongBook(user.id, type === "all" ? undefined : type);
+      setItems(data.items || []);
     } catch (err) {
       console.error(err);
+      setItems([]);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   useEffect(() => {
+    if (!user) return;
     loadItems(filterType);
   }, [user, filterType]);
 
@@ -65,10 +69,10 @@ export function WrongBookPage() {
     if (filterType === "all") {
       const c = { ...defaultCounts };
       items.forEach((item) => {
-        c.all++;
-        if (c[item.type as keyof typeof c] !== undefined) {
-          (c as any)[item.type]++;
-        }
+        c.all += 1;
+        if (item.type === "single_choice") c.single_choice += 1;
+        if (item.type === "multiple_choice") c.multiple_choice += 1;
+        if (item.type === "true_false") c.true_false += 1;
       });
       return c;
     }
@@ -78,6 +82,10 @@ export function WrongBookPage() {
   const startMemoryMode = (index = 0) => {
     setMemoryInitialIndex(index);
     setMode("memory");
+  };
+
+  const closeResumePrompt = () => {
+    setResumePrompt((prev) => ({ ...prev, show: false }));
   };
 
   const handleMemoryButtonClick = async () => {
@@ -137,16 +145,33 @@ export function WrongBookPage() {
   return (
     <PageLayout title="错题本" showBack onBack={() => router.push("/")}>
       {resumePrompt.show && mode === "list" && resumePrompt.type === "memory" && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-5">
-          <div className="bg-white rounded-[24px] p-6 w-full max-w-sm shadow-2xl animate-scale-up">
-            <h3 className="font-bold text-xl mb-2 text-gray-800">继续上次的进度？</h3>
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-5"
+          onClick={closeResumePrompt}
+        >
+          <div
+            className="bg-white rounded-[24px] p-6 w-full max-w-sm shadow-2xl animate-scale-up relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={closeResumePrompt}
+              className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+              aria-label="关闭弹窗"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <path d="M18 6L6 18" />
+                <path d="M6 6l12 12" />
+              </svg>
+            </button>
+
+            <h3 className="font-bold text-xl mb-2 pr-10 text-gray-800">继续上次的进度？</h3>
             <p className="text-gray-500 mb-8 text-[15px] leading-relaxed">
               你上次在 <span className="font-bold text-primary px-1">提取记忆模式</span> 看到了第 {resumePrompt.index + 1} 题，是否跳转回去继续？
             </p>
             <div className="flex gap-3">
               <button
                 onClick={() => {
-                  setResumePrompt({ ...resumePrompt, show: false });
+                  closeResumePrompt();
                   startMemoryMode(0);
                 }}
                 className="flex-1 py-3.5 bg-gray-100/80 text-gray-600 font-bold rounded-xl hover:bg-gray-200 transition-colors"
@@ -155,7 +180,7 @@ export function WrongBookPage() {
               </button>
               <button
                 onClick={() => {
-                  setResumePrompt({ ...resumePrompt, show: false });
+                  closeResumePrompt();
                   startMemoryMode(resumePrompt.index);
                 }}
                 className="flex-1 py-3.5 bg-primary text-white font-bold rounded-xl shadow-lg shadow-primary/30 hover:bg-primary-dark transition-colors"
@@ -214,11 +239,12 @@ export function WrongBookPage() {
       {mode === "memory" ? (
         <MemoryMode
           userId={user?.id || ""}
-          items={items}
+          initialQuestions={items}
           initialIndex={memoryInitialIndex}
-          filterType={filterType}
-          onExit={() => setMode("list")}
-          onRefresh={() => loadItems(filterType)}
+          onExit={() => {
+            setMode("list");
+            loadItems(filterType);
+          }}
         />
       ) : (
         <div className="flex flex-col h-full -mx-4 px-4 pb-28">
@@ -230,7 +256,7 @@ export function WrongBookPage() {
             />
           </div>
 
-          {!loading && items.length === 0 ? (
+          {loading ? null : items.length === 0 ? (
             <EmptyState />
           ) : (
             <>
