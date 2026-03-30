@@ -12,6 +12,11 @@
   --bg-gradient: linear-gradient(180deg, #e8f0fe 0%, #f0f5ff 50%, #f8faff 100%);
   --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
   --card-radius: 16px;
+  --app-font-scale: 1;
+}
+
+html {
+  font-size: calc(16px * var(--app-font-scale));
 }
 
 html, body {
@@ -26,4 +31,12 @@ html, body {
 
 * {
   box-sizing: border-box;
+}
+
+body {
+  transition: font-size 0.2s ease;
+}
+
+button:disabled {
+  cursor: not-allowed;
 }
