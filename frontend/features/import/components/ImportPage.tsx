@@ -22,6 +22,7 @@ export function ImportPage() {
   const [selectedHistoryFile, setSelectedHistoryFile] = useState<UploadedFile | null>(null);
 
   const [previewData, setPreviewData] = useState<PreviewPayload | null>(null);
+  const [showOcrTexts, setShowOcrTexts] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
@@ -30,6 +31,10 @@ export function ImportPage() {
     
     fetchUploadedFiles().then(setHistoryFiles).catch(console.error);
   }, []);
+
+  useEffect(() => {
+    setShowOcrTexts(false);
+  }, [previewData?.preview_id]);
 
   const handleUpload = async () => {
     if (!file && !selectedHistoryFile) {
@@ -273,22 +278,35 @@ export function ImportPage() {
               )}
               {previewData.ocr_texts && previewData.ocr_texts.length > 0 && (
                 <div className="bg-gray-50/50 rounded-xl p-4 border border-gray-100">
-                  <div className="text-sm font-semibold text-gray-800 mb-3">OCR 原文（按页）</div>
-                  <div className="space-y-2 max-h-96 overflow-auto">
-                    {previewData.ocr_texts.map((page) => (
-                      <details key={page.page} className="bg-white border border-gray-100 rounded-lg">
-                        <summary className="cursor-pointer select-none text-xs font-semibold text-gray-700 px-3 py-2">
-                          第 {page.page} 页（{page.used_ocr ? "OCR" : "原生"}）
-                        </summary>
-                        <div className="px-3 pb-3 text-xs text-gray-600 whitespace-pre-wrap">
-                          {page.text || "该页无可提取文本"}
-                          {!page.text && page.error ? (
-                            <div className="text-red-600 mt-2">错误：{page.error}</div>
-                          ) : null}
-                        </div>
-                      </details>
-                    ))}
+                  <div className="flex items-center justify-between gap-3 mb-3">
+                    <div className="text-sm font-semibold text-gray-800">OCR 原文（按页）</div>
+                    <button
+                      type="button"
+                      onClick={() => setShowOcrTexts((prev) => !prev)}
+                      className="text-xs text-primary font-medium hover:underline"
+                    >
+                      {showOcrTexts ? "收起原文" : `展开原文（${previewData.ocr_texts.length}页）`}
+                    </button>
                   </div>
+                  {showOcrTexts ? (
+                    <div className="space-y-2 max-h-96 overflow-auto">
+                      {previewData.ocr_texts.map((page) => (
+                        <details key={page.page} className="bg-white border border-gray-100 rounded-lg">
+                          <summary className="cursor-pointer select-none text-xs font-semibold text-gray-700 px-3 py-2">
+                            第 {page.page} 页（{page.used_ocr ? "OCR" : "原生"}）
+                          </summary>
+                          <div className="px-3 pb-3 text-xs text-gray-600 whitespace-pre-wrap">
+                            {page.text || "该页无可提取文本"}
+                            {!page.text && page.error ? (
+                              <div className="text-red-600 mt-2">错误：{page.error}</div>
+                            ) : null}
+                          </div>
+                        </details>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-gray-500">默认折叠，按需展开查看逐页原文。</div>
+                  )}
                 </div>
               )}
                {previewData.candidate_questions?.map((q, i) => (

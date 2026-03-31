@@ -11,7 +11,6 @@ from fastapi import HTTPException, UploadFile
 from app.settings import (
     CHUNK_SIZE,
     MAX_EXTRACT_PAGES,
-    MAX_PREVIEW_QUESTIONS,
     MAX_PREVIEW_TEXT,
     MAX_UPLOAD_SIZE,
     OCR_RENDER_SCALE,
@@ -70,10 +69,7 @@ def get_ocr_status() -> dict[str, Any]:
     }
 
 
-def extract_page_text(page: fitz.Page, ocr_engine: Any | None) -> tuple[str, bool, str]:
-    text = page.get_text("text").strip()
-    if text:
-        return text, False, ""
+def _extract_page_text_with_ocr(page: fitz.Page, ocr_engine: Any | None) -> tuple[str, bool, str]:
     if ocr_engine is None:
         return "", False, ""
     try:
@@ -91,6 +87,13 @@ def extract_page_text(page: fitz.Page, ocr_engine: Any | None) -> tuple[str, boo
         return "\n".join(lines).strip(), True, ""
     except Exception as error:
         return "", True, str(error)
+
+
+def extract_page_text(page: fitz.Page, ocr_engine: Any | None) -> tuple[str, bool, str]:
+    text = page.get_text("text").strip()
+    if text:
+        return text, False, ""
+    return _extract_page_text_with_ocr(page, ocr_engine=ocr_engine)
 
 
 def normalize_line(raw: str) -> str:
@@ -308,7 +311,26 @@ def parse_pdf_preview(
     start_page: int | None = None,
     end_page: int | None = None,
 ) -> dict[str, Any]:
-    ocr_engine, ocr_error = build_ocr_engine()
+    ocr_engine: Any | None = None
+    ocr_error = ""
+    ocr_initialized = False
+    try:
+        __import__("rapidocr_onnxruntime")
+        ocr_dependency_available = True
+    except Exception:
+        ocr_dependency_available = False
+        ocr_error = "rapidocr_onnxruntime 未安装，OCR 不可用"
+
+    def ensure_ocr_engine() -> Any | None:
+        nonlocal ocr_engine, ocr_error, ocr_initialized
+        if ocr_initialized:
+            return ocr_engine
+        ocr_initialized = True
+        if not ocr_dependency_available:
+            return None
+        ocr_engine, init_error = build_ocr_engine()
+        ocr_error = init_error if ocr_engine is None else ""
+        return ocr_engine
 
     with fitz.open(pdf_path) as doc:
         page_count = doc.page_count
@@ -360,7 +382,14 @@ def parse_pdf_preview(
         extracted_pages = 0
         for i in range(process_start_index, process_end_index + 1):
             page = doc.load_page(i)
-            text, used_ocr, page_ocr_error = extract_page_text(page, ocr_engine=ocr_engine)
+            text = page.get_text("text").strip()
+            used_ocr = False
+            page_ocr_error = ""
+            if not text:
+                text, used_ocr, page_ocr_error = _extract_page_text_with_ocr(
+                    page,
+                    ocr_engine=ensure_ocr_engine(),
+                )
             text = text.strip()
             count = len(text)
             page_char_counts.append(count)
@@ -373,14 +402,15 @@ def parse_pdf_preview(
             elif count > 0:
                 native_text_pages += 1
 
-            ocr_texts.append(
-                {
-                    "page": i + 1,
-                    "text": text,
-                    "used_ocr": used_ocr,
-                    "error": page_ocr_error if used_ocr and not text else "",
-                }
-            )
+            if used_ocr or not text:
+                ocr_texts.append(
+                    {
+                        "page": i + 1,
+                        "text": text,
+                        "used_ocr": used_ocr,
+                        "error": page_ocr_error if used_ocr and not text else (ocr_error if not text else ""),
+                    }
+                )
 
             if i in sample_indexes:
                 sample_pages.append(
@@ -397,9 +427,9 @@ def parse_pdf_preview(
 
         full_for_extract = "\n".join(text_for_extract)
         candidate_questions, grouped_questions, question_summary = parse_questions_from_text(
-        full_for_extract,
-        max_questions=9999,
-    )
+            full_for_extract,
+            max_questions=9999,
+        )
 
         empty_pages = sum(1 for x in page_char_counts if x == 0)
         total_chars = sum(page_char_counts)
@@ -422,7 +452,7 @@ def parse_pdf_preview(
                 "native_text_pages": native_text_pages,
                 "ocr_used_pages": ocr_used_pages,
                 "ocr_failed_pages": ocr_failed_pages,
-                "ocr_available": ocr_engine is not None,
+                "ocr_available": (ocr_engine is not None) if ocr_initialized else ocr_dependency_available,
                 "ocr_error": ocr_error,
                 "ocr_runtime_error": ocr_runtime_error,
                 "ai_model": "",

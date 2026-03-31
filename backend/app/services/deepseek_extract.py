@@ -206,12 +206,24 @@ def _extract_page_texts(
     start_index: int,
     end_index: int,
 ) -> tuple[list[dict[str, Any]], int]:
-    ocr_engine, _ = build_ocr_engine()
+    ocr_engine: Any | None = None
+    ocr_initialized = False
+
+    def ensure_ocr_engine() -> Any | None:
+        nonlocal ocr_engine, ocr_initialized
+        if ocr_initialized:
+            return ocr_engine
+        ocr_initialized = True
+        ocr_engine, _ = build_ocr_engine()
+        return ocr_engine
+
     results: list[dict[str, Any]] = []
     ocr_pages = 0
     for i in range(start_index, end_index + 1):
         page = doc.load_page(i)
-        text, used_ocr, ocr_error = extract_page_text(page, ocr_engine=ocr_engine)
+        text, used_ocr, ocr_error = extract_page_text(page, ocr_engine=None)
+        if not text:
+            text, used_ocr, ocr_error = extract_page_text(page, ocr_engine=ensure_ocr_engine())
         if used_ocr:
             ocr_pages += 1
         results.append(
