@@ -27,7 +27,13 @@ from app.services.pdf_preview import (
     parse_pdf_preview,
     save_upload_file,
 )
-from app.settings import DB_FILE, MAX_UPLOAD_PREVIEW_PAGES, UPLOAD_DIR
+from app.settings import (
+    DB_FILE,
+    MAX_UPLOAD_PREVIEW_PAGES_DEEPSEEK,
+    MAX_UPLOAD_PREVIEW_PAGES_RULE_WITH_OCR,
+    MAX_UPLOAD_PREVIEW_PAGES_RULE,
+    UPLOAD_DIR,
+)
 
 router = APIRouter()
 
@@ -162,14 +168,18 @@ def upload_pdf_preview(
         raise HTTPException(status_code=400, detail="结束页不能小于起始页")
 
     requested_pages = effective_end - effective_start + 1
-    if requested_pages > MAX_UPLOAD_PREVIEW_PAGES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"单次解析最多支持 {MAX_UPLOAD_PREVIEW_PAGES} 页，请缩小页码范围",
-        )
-
     if mode not in {"rule", "deepseek"}:
         raise HTTPException(status_code=400, detail="extraction_mode 仅支持 rule 或 deepseek")
+    max_pages = MAX_UPLOAD_PREVIEW_PAGES_DEEPSEEK if mode == "deepseek" else MAX_UPLOAD_PREVIEW_PAGES_RULE
+    if requested_pages > max_pages:
+        if mode == "deepseek":
+            detail = f"DeepSeek 模式单次最多支持 {max_pages} 页，请缩小页码范围"
+        else:
+            detail = (
+                f"规则抽取单次最多支持 {max_pages} 页（纯文本）；"
+                f"若检测到 OCR 页面会进一步限制到 {MAX_UPLOAD_PREVIEW_PAGES_RULE_WITH_OCR} 页，请缩小页码范围"
+            )
+        raise HTTPException(status_code=400, detail=detail)
     if mode == "deepseek":
         if start_page is None or end_page is None:
             raise HTTPException(status_code=400, detail="DeepSeek 模式必须传入 start_page 和 end_page")

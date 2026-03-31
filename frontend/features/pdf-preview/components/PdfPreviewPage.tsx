@@ -36,7 +36,11 @@ export function PdfPreviewPage() {
         <p className="text-sm text-neutral-600">
           先解析预览，再二次确认导入到本地 JSON，避免直接污染数据库。
         </p>
-        <p className="text-xs text-amber-700">单次解析最多支持 10 页（建议明确填写起始页和结束页）。</p>
+        <p className="text-xs text-amber-700">
+          {extractionMode === "rule"
+            ? "规则解析：纯文本单次最多 50 页；若检测到 OCR 页面会限制为 10 页。"
+            : "DeepSeek 模式：单次最多 10 页（建议明确填写起始页和结束页）。"}
+        </p>
         <Space direction="vertical" block>
           {historicalFiles.length > 0 && (
             <select

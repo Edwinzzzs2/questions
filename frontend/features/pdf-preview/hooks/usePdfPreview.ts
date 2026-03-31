@@ -15,7 +15,8 @@ import type {
   PreviewResponse,
 } from "@/features/pdf-preview/types";
 
-const MAX_UPLOAD_PREVIEW_PAGES = 10;
+const RULE_MAX_UPLOAD_PREVIEW_PAGES = 50;
+const DEEPSEEK_MAX_UPLOAD_PREVIEW_PAGES = 10;
 
 export function usePdfPreview() {
   const [file, setFile] = useState<File | null>(null);
@@ -89,9 +90,14 @@ export function usePdfPreview() {
     if (
       typeof parsedStart === "number" &&
       typeof parsedEnd === "number" &&
-      parsedEnd - parsedStart + 1 > MAX_UPLOAD_PREVIEW_PAGES
+      parsedEnd - parsedStart + 1 >
+        (extractionMode === "deepseek" ? DEEPSEEK_MAX_UPLOAD_PREVIEW_PAGES : RULE_MAX_UPLOAD_PREVIEW_PAGES)
     ) {
-      Toast.show({ content: `单次解析最多支持 ${MAX_UPLOAD_PREVIEW_PAGES} 页` });
+      if (extractionMode === "deepseek") {
+        Toast.show({ content: `DeepSeek 模式单次最多支持 ${DEEPSEEK_MAX_UPLOAD_PREVIEW_PAGES} 页` });
+      } else {
+        Toast.show({ content: `规则解析纯文本单次最多支持 ${RULE_MAX_UPLOAD_PREVIEW_PAGES} 页（若检测到 OCR 页面，后端会限制为 10 页）` });
+      }
       return;
     }
     if (

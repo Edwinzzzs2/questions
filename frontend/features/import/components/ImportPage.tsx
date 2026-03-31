@@ -6,6 +6,9 @@ import { uploadPdfPreview, confirmImport, PreviewPayload, fetchUploadedFiles, Up
 import { useRouter } from "next/navigation";
 import { getQuestionTypeLabel } from "@/features/practice/utils";
 
+const RULE_MAX_PREVIEW_PAGES = 50;
+const DEEPSEEK_MAX_PREVIEW_PAGES = 10;
+
 export function ImportPage() {
   const router = useRouter();
   const [step, setStep] = useState<"upload" | "processing" | "review">("upload");
@@ -45,24 +48,39 @@ export function ImportPage() {
       localStorage.setItem("deepseek_api_key", apiKey);
     }
     
+    const start = startPage === "" ? null : parseInt(String(startPage), 10);
+    const end = endPage === "" ? null : parseInt(String(endPage), 10);
+    const maxPages = mode === "deepseek" ? DEEPSEEK_MAX_PREVIEW_PAGES : RULE_MAX_PREVIEW_PAGES;
+
+    if (mode === "deepseek" && (start === null || end === null)) {
+      setErrorMsg(`DeepSeek 模式必须填写起始页和结束页（单次最多 ${DEEPSEEK_MAX_PREVIEW_PAGES} 页）。`);
+      setStep("upload");
+      return;
+    }
+
+    if (start !== null && end !== null) {
+      if (end < start) {
+        setErrorMsg("结束页不能小于起始页");
+        setStep("upload");
+        return;
+      }
+      if (end - start + 1 > maxPages) {
+        if (mode === "deepseek") {
+          setErrorMsg(`当前区间 ${start}-${end} 超过 ${maxPages} 页上限，请改成分段导入。`);
+        } else {
+          setErrorMsg(
+            `当前区间 ${start}-${end} 超过规则抽取 ${maxPages} 页上限。提示：规则抽取若检测到 OCR 页面，后端会再限制为 10 页内。`,
+          );
+        }
+        setStep("upload");
+        return;
+      }
+    }
+
     setStep("processing");
     setErrorMsg("");
 
     try {
-      const start = startPage === "" ? null : parseInt(String(startPage), 10);
-      const end = endPage === "" ? null : parseInt(String(endPage), 10);
-
-      if (start !== null && end !== null) {
-        if (end < start) {
-          setErrorMsg("结束页不能小于起始页");
-          return;
-        }
-        if (end - start + 1 > 10) {
-          setErrorMsg("单次解析最多允许 10 页，请缩小范围（例如：1-10页）");
-          return;
-        }
-      }
-      
       const payload = await uploadPdfPreview(
         file,
         selectedHistoryFile ? selectedHistoryFile.file_id : null,
@@ -96,6 +114,10 @@ export function ImportPage() {
       alert("导入保存失败: " + err.message);
       setStep("review");
     }
+  };
+
+  const handleBackToPageSelector = () => {
+    setStep("upload");
   };
 
   return (
@@ -180,7 +202,11 @@ export function ImportPage() {
                 <input type="number" min="1" value={endPage} onChange={e => setEndPage(e.target.value as any)} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 outline-none focus:border-primary" placeholder="例如: 10" />
               </div>
             </div>
-            <p className="text-xs text-amber-700 -mt-3">单次解析最多支持 10 页（超过会被后端拒绝）。</p>
+            <p className="text-xs text-amber-700 -mt-3">
+              {mode === "rule"
+                ? "规则抽取：纯文本单次最多 50 页；若检测到 OCR 页面，后端会自动限制为 10 页。"
+                : "DeepSeek 智能抽取：单次最多 10 页（需填写起始页和结束页）。"}
+            </p>
 
             <div>
                <h3 className="text-gray-800 font-bold mb-2">2. 抽取模式</h3>
@@ -240,13 +266,21 @@ export function ImportPage() {
                  <h3 className="font-bold text-gray-800 truncate text-sm">{previewData.filename}</h3>
                  <div className="text-xs text-primary font-medium mt-0.5">成功提取出 {previewData.candidate_questions?.length || 0} 道题</div>
                </div>
-               <button 
-                 onClick={handleConfirm}
-                 disabled={!previewData.candidate_questions?.length}
-                 className="shrink-0 bg-success text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md shadow-success/20 hover:bg-green-600 disabled:opacity-50 disabled:shadow-none transition-all"
-               >
-                 确认导入
-               </button>
+               <div className="shrink-0 flex items-center gap-2">
+                 <button
+                   onClick={handleBackToPageSelector}
+                   className="px-3 py-2 rounded-xl text-sm font-medium border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 transition-all"
+                 >
+                   返回改页码
+                 </button>
+                 <button 
+                   onClick={handleConfirm}
+                   disabled={!previewData.candidate_questions?.length}
+                   className="bg-success text-white px-4 py-2 rounded-xl text-sm font-bold shadow-md shadow-success/20 hover:bg-green-600 disabled:opacity-50 disabled:shadow-none transition-all"
+                 >
+                   确认导入
+                 </button>
+               </div>
              </div>
 
              <div className="p-4 space-y-4">

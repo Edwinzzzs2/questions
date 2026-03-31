@@ -12,6 +12,7 @@ from app.settings import (
     CHUNK_SIZE,
     MAX_EXTRACT_PAGES,
     MAX_PREVIEW_TEXT,
+    MAX_UPLOAD_PREVIEW_PAGES_RULE_WITH_OCR,
     MAX_UPLOAD_SIZE,
     OCR_RENDER_SCALE,
 )
@@ -310,6 +311,7 @@ def parse_pdf_preview(
     pdf_path: Path,
     start_page: int | None = None,
     end_page: int | None = None,
+    max_rule_ocr_pages: int = MAX_UPLOAD_PREVIEW_PAGES_RULE_WITH_OCR,
 ) -> dict[str, Any]:
     ocr_engine: Any | None = None
     ocr_error = ""
@@ -394,6 +396,14 @@ def parse_pdf_preview(
             count = len(text)
             page_char_counts.append(count)
             if used_ocr:
+                if process_page_count > max_rule_ocr_pages:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=(
+                            f"检测到第 {i + 1} 页需要 OCR，规则抽取在 OCR 场景下单次最多支持 "
+                            f"{max_rule_ocr_pages} 页，请按该上限分段导入"
+                        ),
+                    )
                 ocr_used_pages += 1
                 if not text:
                     ocr_failed_pages += 1
