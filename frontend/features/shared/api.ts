@@ -1,4 +1,7 @@
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:7011";
+const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL?.trim() || "";
+const DEV_DIRECT_BACKEND_URL =
+  process.env.NODE_ENV === "development" ? "http://127.0.0.1:7011" : "";
 
 function normalizePath(path: string): string {
   return path.startsWith("/") ? path : `/${path}`;
@@ -12,12 +15,15 @@ export function buildUrl(path: string): string {
   const normalizedPath = normalizePath(path);
 
   // Optional explicit browser/server override.
-  if (process.env.NEXT_PUBLIC_API_URL?.trim()) {
-    return `${trimTrailingSlash(process.env.NEXT_PUBLIC_API_URL)}${normalizedPath}`;
+  if (PUBLIC_API_URL) {
+    return `${trimTrailingSlash(PUBLIC_API_URL)}${normalizedPath}`;
   }
 
-  // Browser requests go through Next.js rewrite proxy.
+  // In local dev, call FastAPI directly to avoid Next's multipart proxy instability.
   if (typeof window !== "undefined") {
+    if (DEV_DIRECT_BACKEND_URL) {
+      return `${trimTrailingSlash(DEV_DIRECT_BACKEND_URL)}${normalizedPath}`;
+    }
     return `/api${normalizedPath}`;
   }
 

@@ -25,6 +25,12 @@ from app.settings import (
     OCR_RENDER_SCALE,
 )
 
+INCLUDE_DEEPSEEK_DEBUG = os.getenv("INCLUDE_DEEPSEEK_DEBUG", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+}
+
 
 def _sanitize_ascii_config(value: str, field_name: str) -> str:
     cleaned = value.strip().strip("\"'")
@@ -129,6 +135,15 @@ def _build_messages(image_data_urls: list[str]) -> list[dict[str, Any]]:
     }
     instruction = (
         "你是题库结构化助手。请识别图片中的题目，抽取单选题、多选题、判断题、简答题。"
+        "常见原始格式包括："
+        "1、（√）题干；"
+        "1、题干（A）；"
+        "1、题干（A B C）；"
+        "以及题干后直接跟 A、B、C、D、E、F、G、H 选项。"
+        "请忽略封面、页眉页脚、日期、单位名、页码等非题目内容。"
+        "如果答案写在题干括号里，要从题干中移除并填入 answer 字段。"
+        "如果题目或选项被 OCR 拆成多行，要合并成完整内容；如果跨页，要结合前后页拼接。"
+        "options 中保留选项字母前缀，例如 A. xxx。"
         "只返回 JSON，不要输出额外文本。题型 type 必须是 single_choice/multiple_choice/true_false/short_answer 之一。"
         f"JSON Schema: {json.dumps(schema_text, ensure_ascii=False)}"
     )
@@ -171,6 +186,18 @@ def _build_text_messages(page_texts: list[dict[str, Any]]) -> list[dict[str, Any
         "你是题库结构化助手。以下内容是从PDF识别得到的按页划分的原始文本。"
         "由于题目可能会跨页（例如上一页是题干，下一页是选项或解析），请你结合上下文，自动拼接跨页的数据，将它们整理为完整的题目。"
         "请务必提取文本中的【所有】题目（包括单选题、多选题、判断题、简答题等），不要遗漏任何一道题。请注意题目编号的连续性，确保每一道题都被提取出来。"
+        "这类中文考试题常见格式包括："
+        "1、（√）题干；"
+        "1、题干（A）；"
+        "1、题干（A B C）；"
+        "1、题干（ A B C E ）。A、选项...B、选项..."
+        "题干与选项可能同一行，也可能被 OCR 拆到多行；选项字母可能扩展到 E/F/G/H。"
+        "请忽略封面、日期、单位、页眉页脚、页码、说明性文字等非题目内容。"
+        "如果答案写在题干括号里，请把括号答案提取到 answer 字段，并从 question 文本中移除。"
+        "判断题若出现（√）/（×）/正确/错误，应识别为 true_false。"
+        "单选题 answer 只保留一个字母，多选题 answer 保留多个字母且按原顺序拼接，例如 ABCE。"
+        "options 数组中的每一项都带上选项前缀，例如 A. xxx；如果某个选项被 OCR 断成多行，要并回同一个选项。"
+        "不要把相邻题目误合并；如果某一页开头只有 A、B、C 选项而没有题号，要优先判断它属于上一页最后一题。"
         "只返回 JSON，不要输出额外说明、markdown或代码块。"
         "type 只能是 single_choice/multiple_choice/true_false/short_answer。"
         "如果某题缺少答案或解析，也保留该题并将字段置空字符串。"
@@ -392,5 +419,5 @@ def parse_pdf_preview_by_deepseek(pdf_path: str, start_page: int, end_page: int,
         "grouped_questions": grouped_questions,
         "candidate_questions": candidate_questions,
         "ocr_texts": page_texts,
-        "debug": debug_payload,
+        **({"debug": debug_payload} if INCLUDE_DEEPSEEK_DEBUG else {}),
     }

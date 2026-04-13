@@ -101,6 +101,41 @@ def normalize_line(raw: str) -> str:
     return raw.replace("\u3000", " ").strip()
 
 
+FULLWIDTH_CHOICE_TRANS = str.maketrans(
+    {
+        "Ａ": "A",
+        "Ｂ": "B",
+        "Ｃ": "C",
+        "Ｄ": "D",
+        "Ｅ": "E",
+        "Ｆ": "F",
+        "Ｇ": "G",
+        "Ｈ": "H",
+        "ａ": "A",
+        "ｂ": "B",
+        "ｃ": "C",
+        "ｄ": "D",
+        "ｅ": "E",
+        "ｆ": "F",
+        "ｇ": "G",
+        "ｈ": "H",
+    }
+)
+
+SECTION_TYPE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"^[一二三四五六七八九十]+、判断题$"), "true_false"),
+    (re.compile(r"^[一二三四五六七八九十]+、(?:选择题[（(]单选题[)）]|单选题|选择题)$"), "single_choice"),
+    (re.compile(r"^[一二三四五六七八九十]+、(?:选择题[（(]多选题[)）]|多选题|多项选择题)$"), "multiple_choice"),
+    (re.compile(r"^[一二三四五六七八九十]+、简答题$"), "short_answer"),
+]
+
+OCR_NOISE_PATTERNS: list[re.Pattern[str]] = [
+    re.compile(r"^\d{1,2}/\d{1,2}\d{2,4}.*FAX", re.IGNORECASE),
+    re.compile(r"^[A-Z]{2,}[A-Z0-9\s-]{2,}$"),
+    re.compile(r"^-?\d{1,3}$"),
+]
+
+
 def is_missing_text(value: Any) -> bool:
     normalized = normalize_line(str(value or ""))
     compact = normalized.replace(" ", "")
@@ -129,7 +164,7 @@ def detect_question_type(
     normalized_answer = answer.replace(" ", "").upper()
     if normalized_answer in {"对", "错", "√", "×", "TRUE", "FALSE"}:
         return "true_false"
-    answer_letters = re.sub(r"[^A-D]", "", normalized_answer)
+    answer_letters = re.sub(r"[^A-H]", "", normalized_answer)
     if len(answer_letters) > 1:
         return "multiple_choice"
     if len(answer_letters) == 1 and len(options) >= 2:
@@ -156,15 +191,114 @@ def normalize_question_payload(
     return normalized_question, normalized_answer, normalized_analysis
 
 
+def normalize_answer_text(text: str) -> str:
+    compact = normalize_line(text).translate(FULLWIDTH_CHOICE_TRANS).upper()
+    compact = compact.replace("参考答案", "").replace("答案", "")
+    compact = re.sub(r"[：:（）()\[\]【】\s，,、/;；]+", "", compact)
+    if compact in {"正确", "对", "TRUE", "T", "√"}:
+        return "√"
+    if compact in {"错误", "错", "FALSE", "F", "×"}:
+        return "×"
+    letters = re.sub(r"[^A-H]", "", compact)
+    if letters:
+        return letters
+    return compact
+
+
+def detect_section_type(line: str) -> str:
+    compact = normalize_line(line).replace(" ", "")
+    for pattern, section_type in SECTION_TYPE_PATTERNS:
+        if pattern.match(compact):
+            return section_type
+    return ""
+
+
+def is_probable_ocr_noise_line(line: str) -> bool:
+    compact = normalize_line(line).replace(" ", "")
+    if not compact:
+        return True
+    if compact in {"试题"}:
+        return True
+    return any(pattern.match(compact) for pattern in OCR_NOISE_PATTERNS)
+
+
+def split_inline_answer(text: str) -> tuple[str, str]:
+    label_match = re.match(r"^(.*?)(?:答案|参考答案)\s*[:：]\s*(.+)$", text, re.IGNORECASE)
+    if label_match:
+        return label_match.group(1).strip(), normalize_answer_text(label_match.group(2))
+
+    leading_match = re.match(
+        r"^[（(]\s*([A-HＡ-Ｈ√×对错TtFf正确错误\s，,、/;；]+)\s*[)）]\s*(.*)$",
+        text,
+    )
+    if leading_match:
+        answer = normalize_answer_text(leading_match.group(1))
+        if answer:
+            return leading_match.group(2).strip(), answer
+
+    trailing_match = re.match(
+        r"^(.*)[（(]\s*([A-HＡ-Ｈ√×对错TtFf正确错误\s，,、/;；]+)\s*[)）][。．.]?\s*$",
+        text,
+    )
+    if trailing_match:
+        answer = normalize_answer_text(trailing_match.group(2))
+        if answer:
+            return trailing_match.group(1).strip(), answer
+
+    return text, ""
+
+
+def split_inline_options(text: str) -> tuple[str, list[str]]:
+    start_match = re.search(r"[A-HＡ-Ｈ][\.、．\)]", text)
+    if not start_match:
+        return text.strip(), []
+
+    stem = text[: start_match.start()].strip()
+    options_text = text[start_match.start() :]
+    parts = re.split(r"([A-HＡ-Ｈ][\.、．\)])", options_text)
+    options: list[str] = []
+    current_label = ""
+    current_text = ""
+
+    for part in parts:
+        if not part:
+            continue
+        if re.fullmatch(r"[A-HＡ-Ｈ][\.、．\)]", part):
+            if current_label and normalize_line(current_text):
+                options.append(f"{current_label}. {normalize_line(current_text)}")
+            current_label = part[0].translate(FULLWIDTH_CHOICE_TRANS).upper()
+            current_text = ""
+        else:
+            current_text += part
+
+    if current_label and normalize_line(current_text):
+        options.append(f"{current_label}. {normalize_line(current_text)}")
+
+    return stem, options
+
+
+def append_text(base: str, extra: str) -> str:
+    extra = normalize_line(extra)
+    if not extra:
+        return base.strip()
+    if not base:
+        return extra
+    return f"{base} {extra}".strip()
+
+
 def parse_questions_from_text(
     raw_text: str,
     max_questions: int,
 ) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], dict[str, int]]:
-    lines = [normalize_line(line) for line in raw_text.splitlines() if normalize_line(line)]
-    question_pattern = re.compile(r"^(\d{1,4})[\.、]\s*(?:[（(]\s*(单选题|多选题|判断题|简答题)\s*[)）])?\s*(.*)$")
-    option_pattern = re.compile(r"^([A-Da-d])[\.、\)]\s*(.+)$")
+    lines = [
+        normalized
+        for line in raw_text.splitlines()
+        for normalized in [normalize_line(line)]
+        if normalized and not is_probable_ocr_noise_line(normalized)
+    ]
+    question_pattern = re.compile(r"^(\d{1,4})[\.、．,，]\s*(?:[（(]\s*(单选题|多选题|判断题|简答题)\s*[)）])?\s*(.*)$")
+    option_pattern = re.compile(r"^([A-HＡ-Ｈa-h])[\.、．\)]\s*(.+)$")
     answer_pattern = re.compile(r"^(?:答案|参考答案)\s*[:：]\s*(.+)$", re.IGNORECASE)
-    inline_answer_pattern = re.compile(r"^(.*?)(?:答案|参考答案)\s*[:：]\s*(.+)$", re.IGNORECASE)
 
     marker_map = {
         "单选题": "single_choice",
@@ -183,15 +317,7 @@ def parse_questions_from_text(
     }
     current: dict[str, Any] | None = None
     parse_mode: str = "question"
-
-    def split_inline_answer(text: str) -> tuple[str, str]:
-        match = inline_answer_pattern.match(text)
-        if not match:
-            return text, ""
-        return match.group(1).strip(), match.group(2).strip()
-
-    def normalize_answer_text(text: str) -> str:
-        return text.replace(" ", "").upper()
+    current_section_type = ""
 
     def flush_current() -> None:
         nonlocal current, parse_mode
@@ -229,6 +355,11 @@ def parse_questions_from_text(
         parse_mode = "question"
 
     for line in lines:
+        detected_section_type = detect_section_type(line)
+        if detected_section_type:
+            current_section_type = detected_section_type
+            continue
+
         q_match = question_pattern.match(line)
         if q_match:
             flush_current()
@@ -236,16 +367,17 @@ def parse_questions_from_text(
                 break
             marker = q_match.group(2) or ""
             stem = (q_match.group(3) or "").strip()
+            stem, inline_options = split_inline_options(stem)
             stem, inline_answer = split_inline_answer(stem)
             current = {
                 "question_no": q_match.group(1),
-                "type": marker_map.get(marker, ""),
+                "type": marker_map.get(marker, current_section_type),
                 "question": stem,
-                "options": [],
+                "options": inline_options,
                 "answer": normalize_answer_text(inline_answer) if inline_answer else "",
                 "analysis": "",
             }
-            parse_mode = "answer" if inline_answer else "question"
+            parse_mode = "question"
             continue
 
         if current is None:
@@ -260,39 +392,59 @@ def parse_questions_from_text(
 
         option_match = option_pattern.match(line)
         if option_match and parse_mode == "question":
-            current["options"].append(f"{option_match.group(1).upper()}. {option_match.group(2).strip()}")
+            option_label = option_match.group(1).translate(FULLWIDTH_CHOICE_TRANS).upper()
+            current["options"].append(f"{option_label}. {option_match.group(2).strip()}")
             continue
 
         inline_question, inline_answer = split_inline_answer(line)
+        stem_fragment, inline_options = split_inline_options(inline_question)
+        if inline_options:
+            if stem_fragment:
+                if current.get("options"):
+                    current["options"][-1] = append_text(current["options"][-1], stem_fragment)
+                else:
+                    current["question"] = append_text(str(current.get("question", "")), stem_fragment)
+            current["options"].extend(inline_options)
+            if inline_answer:
+                current["answer"] = append_text(str(current.get("answer", "")), normalize_answer_text(inline_answer))
+            parse_mode = "question"
+            continue
+
         if inline_answer:
-            if inline_question:
-                current["question"] = f"{current['question']} {inline_question}".strip()
-            current["answer"] = f"{current['answer']} {normalize_answer_text(inline_answer)}".strip()
+            if stem_fragment:
+                if current.get("options") and parse_mode == "question":
+                    current["options"][-1] = append_text(current["options"][-1], stem_fragment)
+                else:
+                    current["question"] = append_text(str(current.get("question", "")), stem_fragment)
+            current["answer"] = append_text(str(current.get("answer", "")), normalize_answer_text(inline_answer))
             parse_mode = "answer"
             continue
 
         if "解析" in line:
             analysis_text = line.split("：", 1)[1].strip() if "：" in line else line.split(":", 1)[-1].strip()
             if analysis_text:
-                current["analysis"] = f"{current['analysis']} {analysis_text}".strip()
+                current["analysis"] = append_text(str(current.get("analysis", "")), analysis_text)
             parse_mode = "analysis"
             continue
 
         if parse_mode == "analysis":
-            current["analysis"] = f"{current['analysis']} {line}".strip()
+            current["analysis"] = append_text(str(current.get("analysis", "")), line)
         elif parse_mode == "answer":
-            answer_letters = re.sub(r"[^A-D]", "", str(current.get("answer", "")))
+            answer_letters = re.sub(r"[^A-H]", "", str(current.get("answer", "")))
             is_short_answer_mode = (
                 current.get("type") == "short_answer"
                 or (len(current.get("options", [])) == 0 and len(str(current.get("answer", ""))) > 1)
                 or len(answer_letters) > 1
             )
             if is_short_answer_mode:
-                current["answer"] = f"{current['answer']} {line}".strip()
+                current["answer"] = append_text(str(current.get("answer", "")), line)
             else:
-                current["analysis"] = f"{current['analysis']} {line}".strip()
+                current["analysis"] = append_text(str(current.get("analysis", "")), line)
         else:
-            current["question"] = f"{current['question']} {line}".strip()
+            if current.get("options"):
+                current["options"][-1] = append_text(current["options"][-1], line)
+            else:
+                current["question"] = append_text(str(current.get("question", "")), line)
 
     flush_current()
 
