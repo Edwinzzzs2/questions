@@ -6,7 +6,6 @@ import { uploadPdfPreview, confirmImport, PreviewPayload, fetchUploadedFiles, Up
 import { useRouter } from "next/navigation";
 import { getQuestionTypeLabel } from "@/features/practice/utils";
 
-const RULE_MAX_PREVIEW_PAGES = 50;
 const DEEPSEEK_MAX_PREVIEW_PAGES = 10;
 
 export function ImportPage() {
@@ -50,7 +49,7 @@ export function ImportPage() {
     
     const start = startPage === "" ? null : parseInt(String(startPage), 10);
     const end = endPage === "" ? null : parseInt(String(endPage), 10);
-    const maxPages = mode === "deepseek" ? DEEPSEEK_MAX_PREVIEW_PAGES : RULE_MAX_PREVIEW_PAGES;
+    const maxPages = DEEPSEEK_MAX_PREVIEW_PAGES;
 
     if (mode === "deepseek" && (start === null || end === null)) {
       setErrorMsg(`DeepSeek 模式必须填写起始页和结束页（单次最多 ${DEEPSEEK_MAX_PREVIEW_PAGES} 页）。`);
@@ -64,14 +63,8 @@ export function ImportPage() {
         setStep("upload");
         return;
       }
-      if (end - start + 1 > maxPages) {
-        if (mode === "deepseek") {
-          setErrorMsg(`当前区间 ${start}-${end} 超过 ${maxPages} 页上限，请改成分段导入。`);
-        } else {
-          setErrorMsg(
-            `当前区间 ${start}-${end} 超过规则抽取 ${maxPages} 页上限。提示：规则抽取若检测到 OCR 页面，后端会再限制为 10 页内。`,
-          );
-        }
+      if (mode === "deepseek" && end - start + 1 > maxPages) {
+        setErrorMsg(`当前区间 ${start}-${end} 超过 ${maxPages} 页上限，请改成分段导入。`);
         setStep("upload");
         return;
       }
@@ -204,7 +197,7 @@ export function ImportPage() {
             </div>
             <p className="text-xs text-amber-700 -mt-3">
               {mode === "rule"
-                ? "规则抽取：纯文本单次最多 50 页；若检测到 OCR 页面，后端会自动限制为 10 页。"
+                ? "规则抽取：单次页数上限由后端环境变量控制。"
                 : "DeepSeek 智能抽取：单次最多 10 页（需填写起始页和结束页）。"}
             </p>
 

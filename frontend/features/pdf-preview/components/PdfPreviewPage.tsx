@@ -38,7 +38,7 @@ export function PdfPreviewPage() {
         </p>
         <p className="text-xs text-amber-700">
           {extractionMode === "rule"
-            ? "规则解析：纯文本单次最多 50 页；若检测到 OCR 页面会限制为 10 页。"
+            ? "规则解析：单次页数上限由后端环境变量控制。"
             : "DeepSeek 模式：单次最多 10 页（建议明确填写起始页和结束页）。"}
         </p>
         <Space direction="vertical" block>
