@@ -139,6 +139,13 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
 
   const isQueued = Boolean(queuedQuestionIds[q.id]);
 
+  const handleNextQuestion = () => {
+    if (!s.submitted) {
+      alert("当前题还没有确认答案，已为你跳过到下一题。");
+    }
+    quiz.goNext();
+  };
+
   return (
     <div className="flex flex-col min-h-screen bg-[#f3f6f9] max-w-lg mx-auto relative">
       {/* Header */}
@@ -345,7 +352,7 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
           </button>
         ) : (
           <button
-            onClick={quiz.goNext}
+            onClick={handleNextQuestion}
             className="flex items-center gap-1.5 text-primary hover:text-primary-dark transition-colors py-2.5 px-4 rounded-xl hover:bg-blue-50"
           >
             下一题
