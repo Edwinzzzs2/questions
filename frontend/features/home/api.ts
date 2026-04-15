@@ -7,6 +7,7 @@ export interface StatsOverview {
   accuracy: number;
   streak_days: number;
   wrong_count: number;
+  review_queue_count: number;
   total_questions: number;
 }
 

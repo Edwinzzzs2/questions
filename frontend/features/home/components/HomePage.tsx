@@ -185,6 +185,31 @@ export function HomePage() {
             </button>
 
             <button
+              onClick={() => router.push("/review-queue")}
+              className="w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+                    <path d="M8 12h8" />
+                  </svg>
+                </div>
+                <div className="text-left">
+                  <div className="text-base font-semibold text-gray-800">待整理区</div>
+                  <div className="text-xs text-gray-500 mt-0.5">
+                    识别有问题的题先放这里，当前 <span className="text-amber-600 font-medium">{stats?.review_queue_count || 0}</span> 题
+                  </div>
+                </div>
+              </div>
+              <div className="text-gray-300 group-hover:text-amber-600 transition-colors">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </div>
+            </button>
+
+            <button
               onClick={() => router.push("/short-answers")}
               className="w-full bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center justify-between hover:bg-gray-50 transition-colors group"
             >

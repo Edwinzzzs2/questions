@@ -8,7 +8,7 @@ from sqlalchemy import func, distinct
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db
-from app.db.models import PracticeRecord, PracticeSession, Question, QuestionBank, WrongBook
+from app.db.models import PracticeRecord, PracticeSession, Question, QuestionBank, ReviewQueue, WrongBook
 
 router = APIRouter()
 
@@ -65,6 +65,12 @@ def get_overview(user_id: str = Query(...), db: Session = Depends(get_db)):
         .scalar()
     ) or 0
 
+    review_queue_count = (
+        db.query(func.count(ReviewQueue.id))
+        .filter(ReviewQueue.user_id == user_uuid)
+        .scalar()
+    ) or 0
+
     # Total questions in active banks
     total_questions = (
         db.query(func.count(Question.id))
@@ -80,5 +86,6 @@ def get_overview(user_id: str = Query(...), db: Session = Depends(get_db)):
         "accuracy": accuracy,
         "streak_days": streak,
         "wrong_count": wrong_count,
+        "review_queue_count": review_queue_count,
         "total_questions": total_questions,
     }

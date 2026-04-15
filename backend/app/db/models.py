@@ -60,6 +60,7 @@ class Question(Base):
     bank = relationship("QuestionBank", back_populates="questions")
     wrong_records = relationship("WrongBook", back_populates="question")
     practice_records = relationship("PracticeRecord", back_populates="question")
+    review_queue_records = relationship("ReviewQueue", back_populates="question")
 
 
 class PracticeSession(Base):
@@ -103,3 +104,14 @@ class WrongBook(Base):
     notes = Column(Text, nullable=True)
 
     question = relationship("Question", back_populates="wrong_records")
+
+
+class ReviewQueue(Base):
+    __tablename__ = "review_queue"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    question_id = Column(UUID(as_uuid=True), ForeignKey("questions.id"), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    question = relationship("Question", back_populates="review_queue_records")

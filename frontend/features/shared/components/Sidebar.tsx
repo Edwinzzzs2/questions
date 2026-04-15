@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { path: "/", label: "首页", icon: "🏠" },
   { path: "/practice", label: "开始练习", icon: "📖" },
   { path: "/wrong-book", label: "错题本", icon: "📝" },
+  { path: "/review-queue", label: "待整理区", icon: "🗂️" },
 ];
 
 const FONT_SCALE_KEY = "app_font_scale";

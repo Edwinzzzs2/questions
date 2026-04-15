@@ -30,8 +30,14 @@ export function MemoryMode({
   onExit,
   onRefresh,
 }: MemoryModeProps) {
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [currentIndex, setCurrentIndex] = useState(
+    Math.min(initialIndex, Math.max(0, items.length - 1))
+  );
   const [removingId, setRemovingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCurrentIndex(Math.min(initialIndex, Math.max(0, items.length - 1)));
+  }, [initialIndex, items.length]);
 
   // Auto-save progress on index change
   useEffect(() => {
