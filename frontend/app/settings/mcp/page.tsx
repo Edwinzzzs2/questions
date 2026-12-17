@@ -7,7 +7,6 @@ import { PageLayout } from "@/features/shared/components/PageLayout";
 
 interface MCPSettings {
   token: string;
-  url: string;
 }
 
 async function copyText(text: string) {
@@ -41,7 +40,8 @@ export default function MCPSettingsPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
-  const connectionUrl = settings?.url || (settings ? `${window.location.origin}/mcp` : "");
+  const settingsUrl = settings ? new URL("/settings/mcp", window.location.href).href : "";
+  const connectionUrl = settings ? new URL("/mcp", window.location.href).href : "";
   const isLoopbackUrl = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?=[:/]|$)/i.test(connectionUrl);
 
   async function openSettings(event: FormEvent<HTMLFormElement>) {
@@ -132,7 +132,7 @@ export default function MCPSettingsPage() {
               </div>
               {isLoopbackUrl && (
                 <p className="mt-2 text-sm text-slate-500">
-                  此地址仅本机可用。分享前，请在服务器配置 Agent 能访问的 MCP 地址。
+                  此地址仅本机可用。用服务器域名打开此页后，连接地址会自动切换。
                 </p>
               )}
             </div>
@@ -160,6 +160,10 @@ export default function MCPSettingsPage() {
               onClick={copyAgentConfiguration}
             >一键复制 Agent 配置</button>
             <p className="text-sm text-slate-500">配置中包含 Token，请只发给需要连接的 Agent。</p>
+            <button
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700"
+              onClick={() => copy(settingsUrl, "设置入口")}
+            >复制设置入口</button>
           </>
         ) : (
           <form onSubmit={openSettings} className="space-y-3">
