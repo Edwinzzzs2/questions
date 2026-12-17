@@ -20,10 +20,11 @@ function parseOptionString(opt: string, index: number): { letter: string; text: 
 interface QuizPageProps {
   sessionId: string;
   isWrongBook?: boolean;
+  isCustom?: boolean;
   initialIndex?: number;
 }
 
-export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: QuizPageProps) {
+export function QuizPage({ sessionId, isWrongBook = false, isCustom = false, initialIndex = 0 }: QuizPageProps) {
   const router = useRouter();
   const { user } = useUser();
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -172,7 +173,9 @@ export function QuizPage({ sessionId, isWrongBook = false, initialIndex = 0 }: Q
       {/* Progress Bar & Header */}
       <div className="px-4 mb-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-gray-700">{isWrongBook ? "错题练习" : "随机练习"}</span>
+          <span className="text-sm font-medium text-gray-700">
+            {isWrongBook ? "错题练习" : isCustom ? "自定义" : "随机练习"}
+          </span>
           <div className="flex items-center gap-2">
             <button
               onClick={handleAddToReviewQueue}

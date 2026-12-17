@@ -221,6 +221,7 @@ def confirm_import(
             db.query(QuestionBank)
             .filter(QuestionBank.file_hash == file_hash, QuestionBank.is_deleted.is_(False))
             .order_by(QuestionBank.created_at.asc())
+            .with_for_update()
             .first()
         )
     if bank is None:

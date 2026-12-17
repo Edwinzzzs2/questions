@@ -71,7 +71,11 @@ export function HomePage() {
 
         {/* Stats Row */}
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 grid grid-cols-4 divide-x divide-gray-100">
-          <div className="text-center px-1">
+          <button
+            type="button"
+            onClick={() => router.push("/question-banks")}
+            className="rounded-lg px-1 text-center hover:bg-blue-50"
+          >
             <div className="text-primary mb-1 flex justify-center">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="10" />
@@ -83,7 +87,7 @@ export function HomePage() {
               {loading ? "-" : stats?.bank_count || 0}
             </div>
             <div className="text-[11px] text-gray-500 mt-0.5">题库</div>
-          </div>
+          </button>
           <div className="text-center px-1">
             <div className="text-blue-500 mb-1 flex justify-center">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

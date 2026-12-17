@@ -1,24 +1,32 @@
 from __future__ import annotations
 
+import random
 import uuid
 from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db
-from app.db.models import PracticeRecord, PracticeSession, Question, WrongBook
+from app.db.models import PracticeRecord, PracticeSession, Question, QuestionBank, WrongBook
 
 router = APIRouter()
+
+
+class PracticeQuestionCounts(BaseModel):
+    single_choice: int = Field(ge=0, strict=True)
+    multiple_choice: int = Field(ge=0, strict=True)
+    short_answer: int = Field(ge=0, strict=True)
 
 
 class StartPracticeRequest(BaseModel):
     user_id: str
     count: int = 10
     bank_ids: list[str] | None = None
+    question_counts: PracticeQuestionCounts | None = None
 
 
 class SubmitAnswerRequest(BaseModel):
@@ -45,14 +53,37 @@ def start_practice(req: StartPracticeRequest, db: Session = Depends(get_db)):
         bank_uuids = [uuid.UUID(bid) for bid in req.bank_ids]
         query = query.filter(Question.bank_id.in_(bank_uuids))
 
-    questions = query.order_by(func.random()).limit(req.count).all()
+    if req.question_counts is None:
+        questions = query.order_by(func.random()).limit(req.count).all()
+    else:
+        counts = req.question_counts
+        if req.count <= 0 or sum(counts.model_dump().values()) != req.count:
+            raise HTTPException(status_code=400, detail="各题型数量之和必须等于练习总题数")
+
+        active_questions = query.join(QuestionBank).filter(QuestionBank.is_deleted.is_(False))
+        questions = []
+        for label, types, count in (
+            ("单选题", ("single_choice", "single"), counts.single_choice),
+            ("多选题", ("multiple_choice", "multiple"), counts.multiple_choice),
+            ("问答题", ("short_answer",), counts.short_answer),
+        ):
+            if count == 0:
+                continue
+            selected = active_questions.filter(Question.type.in_(types)).order_by(func.random()).limit(count).all()
+            if len(selected) < count:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"{label}不足：需要 {count} 道，当前可用 {len(selected)} 道。请调整比例或总题数。",
+                )
+            questions.extend(selected)
+        random.shuffle(questions)
     if not questions:
         raise HTTPException(status_code=404, detail="题库中没有可用题目")
 
     session = PracticeSession(
         id=uuid.uuid4(),
         user_id=user_uuid,
-        mode="random",
+        mode="custom" if req.question_counts is not None else "random",
         source_bank_ids=bank_uuids,
         total_questions=len(questions),
         correct_count=0,
@@ -96,7 +127,7 @@ def submit_answer(req: SubmitAnswerRequest, db: Session = Depends(get_db)):
     correct_answer = (question.answer or "").strip().upper()
     user_answer = req.user_answer.strip().upper()
 
-    if question.type == "multiple_choice":
+    if question.type in ("multiple_choice", "multiple"):
         correct_set = set(correct_answer.replace(",", "").replace(" ", ""))
         user_set = set(user_answer.replace(",", "").replace(" ", ""))
         is_correct = correct_set == user_set
@@ -171,7 +202,6 @@ def finish_practice(req: FinishSessionRequest, db: Session = Depends(get_db)):
 
 
 def _fetch_questions_by_type(q_type: str, db: Session) -> list[dict[str, Any]]:
-    from app.db.models import QuestionBank
     questions = (
         db.query(Question)
         .join(QuestionBank, Question.bank_id == QuestionBank.id)

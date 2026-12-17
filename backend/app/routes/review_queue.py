@@ -9,7 +9,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db
-from app.db.models import PracticeRecord, Question, QuestionBank, ReviewQueue, UserProgress, WrongBook
+from app.db.models import Question, ReviewQueue, WrongBook
+from app.repositories.question_deletion import delete_questions
 
 router = APIRouter()
 
@@ -28,41 +29,6 @@ def _parse_uuid(raw_value: str, field_label: str) -> uuid.UUID:
         return uuid.UUID(raw_value)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"无效的{field_label}") from exc
-
-
-def _cleanup_user_progress(db: Session, deleted_question_ids: set[uuid.UUID]) -> None:
-    deleted_question_id_strings = {str(question_id) for question_id in deleted_question_ids}
-
-    progress_rows = db.query(UserProgress).all()
-    for progress in progress_rows:
-        question_ids = progress.question_ids if isinstance(progress.question_ids, list) else None
-        if question_ids:
-            filtered_question_ids = [
-                question_id
-                for question_id in question_ids
-                if question_id not in deleted_question_id_strings
-            ]
-            if filtered_question_ids != question_ids:
-                progress.question_ids = filtered_question_ids
-                progress.current_index = min(
-                    progress.current_index or 0,
-                    max(0, len(filtered_question_ids) - 1),
-                )
-                progress.updated_at = datetime.utcnow()
-
-        if progress.progress_type in {"wrong_book_memory", "wrong_book_practice"}:
-            progress.current_index = 0
-            progress.updated_at = datetime.utcnow()
-
-
-def _recount_banks(db: Session, bank_ids: set[uuid.UUID]) -> None:
-    if not bank_ids:
-        return
-
-    for bank in db.query(QuestionBank).filter(QuestionBank.id.in_(bank_ids)).all():
-        bank.total_questions = (
-            db.query(Question).filter(Question.bank_id == bank.id).count()
-        )
 
 
 @router.get("/review-queue")
@@ -161,25 +127,6 @@ def delete_all_review_queue_questions(
     if not question_ids:
         return {"success": True, "deleted_count": 0}
 
-    bank_ids = {
-        bank_id
-        for bank_id, in db.query(Question.bank_id).filter(Question.id.in_(question_ids)).all()
-        if bank_id
-    }
-
-    db.query(PracticeRecord).filter(PracticeRecord.question_id.in_(question_ids)).delete(
-        synchronize_session=False
-    )
-    db.query(WrongBook).filter(WrongBook.question_id.in_(question_ids)).delete(
-        synchronize_session=False
-    )
-    db.query(ReviewQueue).filter(ReviewQueue.question_id.in_(question_ids)).delete(
-        synchronize_session=False
-    )
-    db.query(Question).filter(Question.id.in_(question_ids)).delete(synchronize_session=False)
-
-    _cleanup_user_progress(db, question_ids)
-    _recount_banks(db, bank_ids)
-
+    deleted_count = delete_questions(db, question_ids, reset_all_wrong_book_progress=True)
     db.commit()
-    return {"success": True, "deleted_count": len(question_ids)}
+    return {"success": True, "deleted_count": deleted_count}

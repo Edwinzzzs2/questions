@@ -11,5 +11,12 @@ export default function QuizClient() {
 
   if (!sessionId) return <div className="p-4">参数错误，缺少 sessionId</div>;
 
-  return <QuizPage sessionId={sessionId} isWrongBook={isWrongBook} initialIndex={initialIndex} />;
+  return (
+    <QuizPage
+      sessionId={sessionId}
+      isWrongBook={isWrongBook}
+      isCustom={searchParams.get("mode") === "custom"}
+      initialIndex={initialIndex}
+    />
+  );
 }

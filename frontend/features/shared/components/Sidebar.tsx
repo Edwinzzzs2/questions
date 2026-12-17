@@ -13,6 +13,7 @@ interface SidebarProps {
 const NAV_ITEMS = [
   { path: "/", label: "首页", icon: "🏠" },
   { path: "/practice", label: "开始练习", icon: "📖" },
+  { path: "/question-banks", label: "题库", icon: "📚" },
   { path: "/wrong-book", label: "错题本", icon: "📝" },
   { path: "/review-queue", label: "待整理区", icon: "🗂️" },
 ];
