@@ -7,6 +7,7 @@ from typing import Any
 
 import fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, Query
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.base import get_db, SessionLocal
@@ -212,11 +213,25 @@ def confirm_import(
     preview_data = load_preview(req.preview_id)
     filename = str(preview_data.get("filename", "unknown.pdf")).strip() or "unknown.pdf"
     file_hash = str(preview_data.get("file_id", "")).strip() or None
+    return import_questions(db, filename, preview_data.get("candidate_questions", []), file_hash)
+
+
+def import_questions(
+    db: Session,
+    filename: str,
+    candidate_questions: list[dict[str, Any]],
+    file_hash: str | None = None,
+    *,
+    require_questions: bool = False,
+) -> ImportResult:
     import_id = str(uuid.uuid4())
 
     bank: QuestionBank | None = None
     reused_bank = False
     if file_hash:
+        if db.get_bind().dialect.name == "postgresql":
+            lock_id = int.from_bytes(hashlib.sha256(file_hash.encode()).digest()[:8], "big", signed=True)
+            db.execute(select(func.pg_advisory_xact_lock(lock_id)))
         bank = (
             db.query(QuestionBank)
             .filter(QuestionBank.file_hash == file_hash, QuestionBank.is_deleted.is_(False))
@@ -248,7 +263,6 @@ def confirm_import(
 
     added_count = 0
     skipped_count = 0
-    candidate_questions = preview_data.get("candidate_questions", [])
     for item in candidate_questions:
         if not isinstance(item, dict):
             skipped_count += 1
@@ -296,6 +310,8 @@ def confirm_import(
         added_count += 1
 
     total_question_count = db.query(Question).filter(Question.bank_id == bank.id).count()
+    if require_questions and not total_question_count:
+        raise HTTPException(status_code=400, detail="没有符合导入条件的题目")
     bank.total_questions = total_question_count
     db.commit()
 

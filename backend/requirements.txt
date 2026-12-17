@@ -10,3 +10,4 @@ sqlalchemy>=2,<2.1
 psycopg2-binary
 alembic
 json-repair
+mcp>=1.23,<2

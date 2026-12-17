@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { path: "/question-banks", label: "题库", icon: "📚" },
   { path: "/wrong-book", label: "错题本", icon: "📝" },
   { path: "/review-queue", label: "待整理区", icon: "🗂️" },
+  { path: "/settings/mcp", label: "MCP 设置", icon: "⚙️" },
 ];
 
 const FONT_SCALE_KEY = "app_font_scale";

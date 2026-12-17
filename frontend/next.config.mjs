@@ -11,6 +11,10 @@ const nextConfig = {
   async rewrites() {
     return [
       {
+        source: "/mcp",
+        destination: `${PROXY_TARGET}/mcp/`,
+      },
+      {
         source: "/api/:path*",
         destination: `${PROXY_TARGET}/:path*`,
       },
