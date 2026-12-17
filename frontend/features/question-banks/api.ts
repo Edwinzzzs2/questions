@@ -4,6 +4,7 @@ export interface QuestionBank {
   id: string;
   name: string;
   total_questions: number;
+  updated_at: string | null;
 }
 
 export interface BankQuestion {

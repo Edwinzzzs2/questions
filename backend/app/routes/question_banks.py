@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
@@ -15,15 +16,24 @@ router = APIRouter(prefix="/question-banks")
 
 @router.get("")
 def list_question_banks(db: Session = Depends(get_db)):
+    updated_at = func.coalesce(QuestionBank.updated_at, QuestionBank.created_at)
     banks = (
-        db.query(QuestionBank.id, QuestionBank.name, func.count(Question.id))
+        db.query(QuestionBank.id, QuestionBank.name, func.count(Question.id), updated_at)
         .outerjoin(Question, Question.bank_id == QuestionBank.id)
         .filter(QuestionBank.is_deleted.is_(False))
-        .group_by(QuestionBank.id, QuestionBank.name, QuestionBank.created_at)
-        .order_by(QuestionBank.created_at.desc(), QuestionBank.id)
+        .group_by(QuestionBank.id, QuestionBank.name, QuestionBank.updated_at, QuestionBank.created_at)
+        .order_by(updated_at.desc().nulls_last(), QuestionBank.id)
         .all()
     )
-    return [{"id": str(bank_id), "name": name, "total_questions": count} for bank_id, name, count in banks]
+    return [
+        {
+            "id": str(bank_id),
+            "name": name,
+            "total_questions": count,
+            "updated_at": timestamp.replace(tzinfo=timezone.utc).isoformat() if timestamp else None,
+        }
+        for bank_id, name, count, timestamp in banks
+    ]
 
 
 @router.get("/{bank_id}/questions")

@@ -38,6 +38,7 @@ class QuestionBank(Base):
     description = Column(Text, nullable=True)
     total_questions = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
     file_hash = Column(String, nullable=True)
     is_deleted = Column(Boolean, default=False)
 

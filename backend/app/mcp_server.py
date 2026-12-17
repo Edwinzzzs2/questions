@@ -27,7 +27,8 @@ from app.routes.imports import import_questions
 from app.routes.question_banks import list_question_banks
 from app.services.pdf_preview import is_missing_text
 
-MAX_REQUEST_BYTES = 2 * 1024 * 1024
+MAX_PAPER_QUESTIONS = 3000
+MAX_REQUEST_BYTES = 32 * 1024 * 1024
 Nonempty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 PageSize = Annotated[int, Field(ge=1, le=100)]
 Offset = Annotated[int, Field(ge=0)]
@@ -72,7 +73,7 @@ class StandardPaper(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     name: Nonempty
-    questions: list[PaperQuestion] = Field(min_length=1, max_length=200)
+    questions: list[PaperQuestion] = Field(min_length=1, max_length=MAX_PAPER_QUESTIONS)
 
 
 class MCPAccess:
@@ -101,35 +102,7 @@ class MCPAccess:
             )
             await response(scope, receive, send)
             return
-        if scope["method"] == "POST":
-            await self.handle_post(scope, receive, send)
-            return
         await self.app(scope, receive, send)
-
-    async def handle_post(self, scope, receive, send):
-        body = bytearray()
-        while True:
-            message = await receive()
-            if message["type"] == "http.disconnect":
-                return
-            chunk = message.get("body", b"")
-            if len(body) + len(chunk) > MAX_REQUEST_BYTES:
-                response = JSONResponse({"detail": "MCP request too large"}, status_code=413)
-                await response(scope, receive, send)
-                return
-            body.extend(chunk)
-            if not message.get("more_body", False):
-                break
-
-        async def replay_body():
-            nonlocal body
-            if body is None:
-                return await receive()
-            message = {"type": "http.request", "body": bytes(body), "more_body": False}
-            body = None
-            return message
-
-        await self.app(scope, replay_body, send)
 
 
 @contextmanager
@@ -163,6 +136,7 @@ def create_mcp_server(allow_delete: bool = False) -> FastMCP:
         ),
         stateless_http=True,
         json_response=True,
+        max_request_body_size=MAX_REQUEST_BYTES,
         streamable_http_path="/",
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )

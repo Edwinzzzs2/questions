@@ -110,7 +110,14 @@ export default function QuestionBanksPage() {
                     onClick={() => selectBank(bank.id)}
                     className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 bg-white p-4 text-left shadow-sm hover:border-primary/40"
                   >
-                    <span className="min-w-0 break-words font-medium text-slate-800">{bank.name}</span>
+                    <span className="min-w-0">
+                      <span className="block break-words font-medium text-slate-800">{bank.name}</span>
+                      {bank.updated_at && (
+                        <time dateTime={bank.updated_at} className="mt-1 block text-xs text-slate-500">
+                          更新于 {new Date(bank.updated_at).toLocaleString("zh-CN", { hour12: false })}
+                        </time>
+                      )}
+                    </span>
                     <span className="shrink-0 text-sm text-slate-500">{bank.total_questions} 题 ›</span>
                   </button>
                 </li>

@@ -41,10 +41,12 @@ def _recount_banks(db: Session, bank_ids: set[uuid.UUID]) -> None:
     if not bank_ids:
         return
 
+    updated_at = datetime.utcnow()
     for bank in db.query(QuestionBank).filter(QuestionBank.id.in_(bank_ids)).all():
         bank.total_questions = (
             db.query(Question).filter(Question.bank_id == bank.id).count()
         )
+        bank.updated_at = updated_at
 
 
 def delete_questions(
@@ -60,14 +62,17 @@ def delete_questions(
     db.query(QuestionBank).filter(QuestionBank.id.in_(bank_ids)).order_by(
         QuestionBank.id
     ).with_for_update().all()
-    question_ids = {
-        question_id
-        for question_id, in db.query(Question.id).filter(Question.id.in_(question_ids)).order_by(
-            Question.id
-        ).with_for_update()
-    }
-    if not question_ids:
+    locked_questions = (
+        db.query(Question.id, Question.bank_id)
+        .filter(Question.id.in_(question_ids))
+        .order_by(Question.id)
+        .with_for_update()
+        .all()
+    )
+    if not locked_questions:
         return 0
+    question_ids = {question_id for question_id, _ in locked_questions}
+    bank_ids = {bank_id for _, bank_id in locked_questions}
     affected_users = None
     if not reset_all_wrong_book_progress:
         affected_users = {

@@ -309,10 +309,13 @@ def import_questions(
         db.add(q)
         added_count += 1
 
+    db.flush()
     total_question_count = db.query(Question).filter(Question.bank_id == bank.id).count()
     if require_questions and not total_question_count:
         raise HTTPException(status_code=400, detail="没有符合导入条件的题目")
     bank.total_questions = total_question_count
+    if added_count:
+        bank.updated_at = datetime.utcnow()
     db.commit()
 
     return ImportResult(
